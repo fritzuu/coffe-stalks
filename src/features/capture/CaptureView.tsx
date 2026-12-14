@@ -1,32 +1,29 @@
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
-  BookmarkSimple,
+  Bookmark,
   Camera,
   Check,
   Coffee,
-  Image,
+  ImagePlus,
+  Loader2,
   MapPin,
-  SpinnerGap,
   Stamp,
   Star,
-  Storefront,
+  Store,
+  Wallet,
   X,
-} from "@phosphor-icons/react";
-import { AnimatePresence, motion } from "framer-motion";
+} from "lucide-react";
 import { useState } from "react";
 import {
-  BEST_FOR_OPTIONS,
   BREW_METHODS,
   FLAVOR_NOTES,
   QUICK_TAGS,
-  RETURN_VERDICT_LABELS,
   type PlaceStatus,
   type PlaceWithVisits,
-  type ReturnVerdict,
 } from "../../db/types";
 import { SPRING_SNAPPY, SPRING_STAMP, stepSlideVariants } from "../../lib/motion";
-import { triggerHaptic } from "../../lib/native";
 import {
   bytesToDataUrl,
   compressImageFile,
@@ -41,7 +38,6 @@ export interface CaptureSubmitPayload {
   existingPlaceId?: string;
   name: string;
   area: string;
-  chapter?: string;
   latitude: number;
   longitude: number;
   status: PlaceStatus;
@@ -53,9 +49,6 @@ export interface CaptureSubmitPayload {
   placeRating?: number | null;
   notes?: string;
   tags: string[];
-  bestFor: string[];
-  returnVerdict?: ReturnVerdict | null;
-  nextOrderNote?: string;
   coffeePhotoPath?: string | null;
   interiorPhotoPath?: string | null;
 }
@@ -83,10 +76,10 @@ function DualStarRow({
   onChange: (next: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-[var(--border-linen)] py-2.5">
+    <div className="flex items-center justify-between rounded-2xl border border-[var(--border-linen)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
       <div className="flex items-center gap-2">
         {icon}
-        <span className="text-xs font-semibold text-[var(--ink-espresso)]">{label}</span>
+        <span className="text-xs font-bold text-[var(--ink-espresso)]">{label}</span>
       </div>
       <div className="flex items-center gap-1" role="radiogroup" aria-label={label}>
         {[1, 2, 3, 4, 5].map((star) => {
@@ -96,20 +89,18 @@ function DualStarRow({
               key={star}
               type="button"
               whileTap={{ scale: 0.8 }}
+              animate={{ scale: active ? 1 : 0.92 }}
               transition={SPRING_STAMP}
-              onClick={() => {
-                triggerHaptic("light");
-                onChange(star);
-              }}
+              onClick={() => onChange(star)}
               aria-label={`${label} ${star} bintang`}
-              className="flex h-9 w-8 items-center justify-center"
+              className="flex h-9 w-8 items-center justify-center rounded-lg"
             >
               <Star
-                size={20}
-                weight={active ? "fill" : "regular"}
-                className={
-                  active ? "text-[var(--accent-crema)]" : "text-[var(--border-linen)]"
-                }
+                className={`h-5 w-5 transition-colors ${
+                  active
+                    ? "fill-[var(--accent-crema)] text-[var(--accent-crema)]"
+                    : "text-[var(--border-linen)]"
+                }`}
               />
             </motion.button>
           );
@@ -126,11 +117,12 @@ export function CaptureView({
 }: CaptureViewProps) {
   const isRevisit = Boolean(revisitPlace);
 
+  // 3 steps for visited: 0 = Visual & Status, 1 = Lokasi, 2 = Rasa & Rating
+  // For revisit: skip Lokasi -> step 0 = Visual, step 1 = Rasa & Rating
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
 
   const [placeName, setPlaceName] = useState(revisitPlace?.name ?? "");
-  const [chapter, setChapter] = useState(revisitPlace?.chapter ?? "");
   const [status, setStatus] = useState<PlaceStatus>("visited");
   const [location, setLocation] = useState<PickedLocation>({
     latitude: revisitPlace?.latitude ?? DEFAULT_MAP_CENTER.latitude,
@@ -149,19 +141,16 @@ export function CaptureView({
   const [coffeeRating, setCoffeeRating] = useState<number>(5);
   const [placeRating, setPlaceRating] = useState<number>(4);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [bestFor, setBestFor] = useState<string[]>([]);
-  const [returnVerdict, setReturnVerdict] = useState<ReturnVerdict>("must-return");
-  const [nextOrderNote, setNextOrderNote] = useState("");
   const [notes, setNotes] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const stepLabels = isRevisit
-    ? ["Foto", "Rasa & Catatan"]
+    ? ["Foto", "Rasa & Rating"]
     : status === "wishlist"
       ? ["Mode", "Lokasi"]
-      : ["Foto", "Lokasi", "Rasa & Catatan"];
+      : ["Foto", "Lokasi", "Rasa & Rating"];
 
   const lastStepIndex = stepLabels.length - 1;
 
@@ -173,6 +162,7 @@ export function CaptureView({
 
   const handleNextStep = () => {
     setErrorMsg(null);
+    // Validate location step before advancing to step 2
     if (!isRevisit && step === 1) {
       if (placeName.trim().length === 0) {
         setErrorMsg("Nama coffee shop wajib diisi dulu.");
@@ -183,7 +173,6 @@ export function CaptureView({
         return;
       }
     }
-    triggerHaptic("flip");
     goToStep(Math.min(lastStepIndex, step + 1));
   };
 
@@ -272,7 +261,6 @@ export function CaptureView({
         existingPlaceId: revisitPlace?.id,
         name: placeName.trim(),
         area: location.area.trim(),
-        chapter: chapter.trim() || undefined,
         latitude: location.latitude,
         longitude: location.longitude,
         status,
@@ -284,15 +272,12 @@ export function CaptureView({
         placeRating: status === "visited" ? placeRating : null,
         notes: status === "visited" ? notes.trim() : undefined,
         tags: status === "visited" ? selectedTags : [],
-        bestFor: status === "visited" ? bestFor : [],
-        returnVerdict: status === "visited" ? returnVerdict : null,
-        nextOrderNote: status === "visited" ? nextOrderNote.trim() : undefined,
         coffeePhotoPath,
         interiorPhotoPath,
       });
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Gagal menyimpan halaman ke buku."
+        err instanceof Error ? err.message : "Gagal menyimpan kunjungan ke paspor."
       );
     } finally {
       setSubmitting(false);
@@ -304,30 +289,31 @@ export function CaptureView({
   const isTasteStep = (isRevisit && step === 1) || (!isRevisit && step === 2);
 
   return (
-    <section className="book-leaf min-h-[calc(100dvh-76px)] px-6 pt-5 pb-28">
-      <header className="flex items-start justify-between gap-2 border-b border-[var(--border-linen)] pb-3">
+    <section className="px-4 pt-5 pb-32">
+      {/* Header + Animated Stepper */}
+      <header className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-            {isRevisit ? "TAMBAH CATATAN KUNJUNGAN" : "HALAMAN BARU"}
+          <p className="font-editorial-italic text-base text-[var(--ink-walnut)]">
+            {isRevisit ? "Catat kunjungan baru di" : "Abadikan momen seduhanmu"}
           </p>
-          <h1 className="font-display mt-0.5 text-2xl font-bold leading-tight text-[var(--ink-espresso)]">
-            {isRevisit ? revisitPlace?.name : "Tulis Lembar Kopi"}
+          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--ink-espresso)]">
+            {isRevisit ? revisitPlace?.name : "Cap Coffee Shop"}
           </h1>
         </div>
         {isRevisit && onCancelRevisit && (
           <button
             type="button"
             onClick={onCancelRevisit}
-            className="flex h-10 w-10 items-center justify-center border border-[var(--border-linen)] text-[var(--ink-espresso)]"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-linen)] bg-[var(--surface-elevated)] text-[var(--ink-espresso)]"
             aria-label="Batal tambah kunjungan"
           >
-            <X size={16} />
+            <X className="h-4 w-4" />
           </button>
         )}
       </header>
 
-      {/* Editorial Progress Rule */}
-      <div className="mt-4 flex items-center gap-3">
+      {/* Stepper Bar */}
+      <div className="mt-4 flex items-center gap-2">
         {stepLabels.map((lbl, idx) => {
           const active = idx === step;
           const done = idx < step;
@@ -338,12 +324,12 @@ export function CaptureView({
               onClick={() => idx <= step && goToStep(idx)}
               className="flex flex-1 flex-col gap-1.5 text-left"
             >
-              <div className="h-[3px] w-full bg-[var(--surface-parchment)]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-parchment)]">
                 <motion.div
                   initial={false}
                   animate={{ width: done || active ? "100%" : "0%" }}
                   transition={SPRING_SNAPPY}
-                  className={`h-full ${
+                  className={`h-full rounded-full ${
                     done
                       ? "bg-[var(--brand-forest)]"
                       : active
@@ -353,15 +339,15 @@ export function CaptureView({
                 />
               </div>
               <span
-                className={`font-mono-meta inline-flex items-center gap-1 text-xs ${
+                className={`font-mono-meta inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${
                   active
-                    ? "font-semibold text-[var(--ink-espresso)]"
+                    ? "text-[var(--ink-espresso)]"
                     : done
                       ? "text-[var(--brand-forest)]"
-                      : "text-[var(--ink-walnut)]/65"
+                      : "text-[var(--ink-walnut)]/60"
                 }`}
               >
-                {done && <Check size={12} weight="bold" />}
+                {done && <Check className="h-2.5 w-2.5" />}
                 {idx + 1}. {lbl}
               </span>
             </button>
@@ -370,18 +356,20 @@ export function CaptureView({
       </div>
 
       {errorMsg && (
-        <p
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
           role="alert"
-          className="mt-3 border-l-2 border-[var(--state-danger)] pl-3 text-xs font-medium text-[var(--state-danger)]"
+          className="mt-3 rounded-2xl border border-[var(--state-danger)]/35 bg-[var(--state-danger)]/10 px-3.5 py-2.5 text-xs font-medium text-[var(--state-danger)]"
         >
           {errorMsg}
-        </p>
+        </motion.div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-5">
+      <form onSubmit={handleSubmit} className="mt-4">
         <div className="overflow-hidden">
           <AnimatePresence mode="wait" custom={direction}>
-            {/* STEP 1: FOTO & STATUS */}
+            {/* STEP 1: FOTO DULU & STATUS */}
             {isVisualStep && (
               <motion.div
                 key="step-visual"
@@ -390,14 +378,14 @@ export function CaptureView({
                 initial="enter"
                 animate="center"
                 exit="exit"
-                className="space-y-5"
+                className="space-y-4"
               >
                 {!isRevisit && (
-                  <div className="grid grid-cols-2 border border-[var(--border-linen)]">
+                  <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--border-linen)] bg-[var(--surface-parchment)]/80 p-1">
                     {(
                       [
                         { id: "visited", label: "Sudah Mampir", icon: Stamp },
-                        { id: "wishlist", label: "Daftar Wishlist", icon: BookmarkSimple },
+                        { id: "wishlist", label: "Simpan Wishlist", icon: Bookmark },
                       ] as const
                     ).map((opt) => {
                       const Icon = opt.icon;
@@ -407,16 +395,25 @@ export function CaptureView({
                           key={opt.id}
                           type="button"
                           onClick={() => setStatus(opt.id)}
-                          className={`flex min-h-[44px] items-center justify-center gap-1.5 text-xs font-semibold transition-colors ${
+                          className={`relative flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors ${
                             active
-                              ? opt.id === "visited"
-                                ? "bg-[var(--accent-terracotta)] text-[var(--canvas-cream)]"
-                                : "bg-[var(--brand-forest)] text-[var(--canvas-cream)]"
-                              : "bg-transparent text-[var(--ink-walnut)]"
+                              ? "text-[var(--canvas-cream)]"
+                              : "text-[var(--ink-walnut)]"
                           }`}
                         >
-                          <Icon size={16} weight={active ? "fill" : "duotone"} />
-                          <span>{opt.label}</span>
+                          {active && (
+                            <motion.span
+                              layoutId="capture-status-pill"
+                              transition={SPRING_SNAPPY}
+                              className={`absolute inset-0 rounded-xl ${
+                                opt.id === "visited"
+                                  ? "bg-[var(--accent-terracotta)]"
+                                  : "bg-[var(--brand-forest)]"
+                              }`}
+                            />
+                          )}
+                          <Icon className="relative z-10 h-3.5 w-3.5" />
+                          <span className="relative z-10">{opt.label}</span>
                         </button>
                       );
                     })}
@@ -424,7 +421,7 @@ export function CaptureView({
                 )}
 
                 {status === "visited" ? (
-                  <div className="grid grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-2 gap-3">
                     {(
                       [
                         {
@@ -434,38 +431,26 @@ export function CaptureView({
                           staged: coffeePhoto,
                           clear: () => setCoffeePhoto(null),
                           tilt: "-rotate-1",
-                          icon: (
-                            <Camera
-                              size={26}
-                              weight="duotone"
-                              className="text-[var(--accent-terracotta)]"
-                            />
-                          ),
+                          icon: <Camera className="h-6 w-6 text-[var(--accent-terracotta)]" />,
                         },
                         {
                           kind: "interior" as const,
                           title: "Foto Ruang",
-                          sub: "Interior / sudut meja",
+                          sub: "Interior / suasana",
                           staged: interiorPhoto,
                           clear: () => setInteriorPhoto(null),
                           tilt: "rotate-1",
-                          icon: (
-                            <Image
-                              size={26}
-                              weight="duotone"
-                              className="text-[var(--brand-forest)]"
-                            />
-                          ),
+                          icon: <ImagePlus className="h-6 w-6 text-[var(--brand-forest)]" />,
                         },
                       ] as const
                     ).map((slot) => (
                       <div
                         key={slot.kind}
-                        className={`relative border border-[var(--border-linen)] bg-white p-2 pb-3 shadow-sm ${slot.tilt}`}
+                        className={`relative rounded-[22px] border border-[var(--border-linen)] bg-[var(--surface-elevated)] p-2.5 editorial-shadow transition-transform ${slot.tilt}`}
                       >
                         {slot.staged ? (
                           <>
-                            <div className="aspect-[3/4] overflow-hidden">
+                            <div className="aspect-[3/4] overflow-hidden rounded-[15px]">
                               <img
                                 src={slot.staged.previewUrl}
                                 alt={slot.title}
@@ -476,22 +461,18 @@ export function CaptureView({
                               type="button"
                               onClick={slot.clear}
                               aria-label={`Hapus ${slot.title}`}
-                              className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center bg-[#1E1612]/80 text-white"
+                              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-[#1E1612]/80 text-white backdrop-blur-xs"
                             >
-                              <X size={14} weight="bold" />
+                              <X className="h-3.5 w-3.5" />
                             </button>
-                            <p className="font-mono-meta mt-2 text-center text-xs text-[var(--ink-walnut)]">
-                              {slot.title} ·{" "}
-                              {Math.round(slot.staged.compressed.sizeBytes / 1024)}KB
+                            <p className="font-mono-meta mt-2 text-center text-[10px] font-semibold text-[var(--ink-walnut)]">
+                              {slot.title} · {Math.round(slot.staged.compressed.sizeBytes / 1024)}KB
                             </p>
                           </>
                         ) : (
-                          <label className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-[var(--border-linen)] bg-[var(--canvas-cream)] px-3 text-center">
+                          <label className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 rounded-[15px] border border-dashed border-[var(--border-linen)] bg-[var(--canvas-cream)] px-3 text-center transition-colors hover:bg-[var(--surface-parchment)]/60">
                             {photoBusy === slot.kind ? (
-                              <SpinnerGap
-                                size={24}
-                                className="animate-spin text-[var(--brand-forest)]"
-                              />
+                              <Loader2 className="h-6 w-6 animate-spin text-[var(--brand-forest)]" />
                             ) : (
                               slot.icon
                             )}
@@ -499,7 +480,7 @@ export function CaptureView({
                               <p className="font-display text-sm font-bold text-[var(--ink-espresso)]">
                                 {slot.title}
                               </p>
-                              <p className="mt-0.5 text-xs text-[var(--ink-walnut)]">
+                              <p className="mt-0.5 text-[10px] text-[var(--ink-walnut)]">
                                 {slot.sub}
                               </p>
                             </div>
@@ -518,32 +499,58 @@ export function CaptureView({
                     ))}
                   </div>
                 ) : (
-                  <div className="border-y border-[var(--border-linen)] py-6 text-center">
-                    <BookmarkSimple
-                      size={28}
-                      weight="duotone"
-                      className="mx-auto text-[var(--brand-forest)]"
-                    />
+                  <div className="rounded-[24px] border border-dashed border-[var(--brand-forest)]/40 bg-[var(--surface-elevated)] p-5 text-center">
+                    <Bookmark className="mx-auto h-7 w-7 text-[var(--brand-forest)]" />
                     <h2 className="font-display mt-2 text-lg font-bold text-[var(--ink-espresso)]">
                       Simpan ke Daftar Incarnmu
                     </h2>
                     <p className="mt-1 text-xs text-[var(--ink-walnut)]">
                       Cukup tandai nama &amp; pin lokasinya di langkah berikutnya. Nanti
-                      saat mampir tinggal tempel foto dan beri cap.
+                      kalau sudah mampir, tinggal ubah jadi Dicap + upload fotonya.
                     </p>
                   </div>
                 )}
 
-                <p className="text-center text-xs text-[var(--ink-walnut)]">
+                <p className="text-center text-[11px] text-[var(--ink-walnut)]">
                   Foto opsional &amp; otomatis dikompres hemat memori (&lt;300KB).
                 </p>
               </motion.div>
             )}
 
-            {/* STEP 2: LOKASI, NAMA & BAB */}
+            {/* STEP 2: LOKASI & PINPOINT */}
             {isLocationStep && (
               <motion.div
                 key="step-location"
+                custom={direction}
+                variants={stepSlideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="space-y-3.5"
+              >
+                <label className="block">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-espresso)]">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
+                    Nama Coffee Shop
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={placeName}
+                    onChange={(e) => setPlaceName(e.target.value)}
+                    placeholder="Contoh: Kopi Nalar Slow Bar"
+                    className="mt-1 min-h-[46px] w-full rounded-2xl border border-[var(--border-linen)] bg-[var(--surface-elevated)] px-3.5 text-sm text-[var(--ink-espresso)] placeholder:text-[var(--ink-walnut)]/65 focus:border-[var(--brand-forest)] focus:outline-none"
+                  />
+                </label>
+
+                <LocationPicker value={location} onChange={handleLocationChange} />
+              </motion.div>
+            )}
+
+            {/* STEP 3: RASA, METODE SEDUH, HARGA & DUAL RATING */}
+            {isTasteStep && (
+              <motion.div
+                key="step-taste"
                 custom={direction}
                 variants={stepSlideVariants}
                 initial="enter"
@@ -553,70 +560,22 @@ export function CaptureView({
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block">
-                    <span className="inline-flex items-center gap-1 font-mono-meta text-xs text-[var(--ink-walnut)]">
-                      <MapPin
-                        size={14}
-                        weight="duotone"
-                        className="text-[var(--accent-terracotta)]"
-                      />
-                      NAMA COFFEE SHOP
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={placeName}
-                      onChange={(e) => setPlaceName(e.target.value)}
-                      placeholder="Kopi Nalar Slow Bar"
-                      className="mt-1 min-h-[44px] w-full border-b border-[var(--ink-espresso)]/35 bg-transparent text-sm text-[var(--ink-espresso)] placeholder:text-[var(--ink-walnut)]/60 focus:border-[var(--brand-forest)] focus:outline-none"
-                    />
-                  </label>
-
-                  <label className="block">
-                    <span className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                      BAB / KOTA (OPSIONAL)
-                    </span>
-                    <input
-                      type="text"
-                      value={chapter}
-                      onChange={(e) => setChapter(e.target.value)}
-                      placeholder="Otomatis dari kota"
-                      className="mt-1 min-h-[44px] w-full border-b border-[var(--ink-espresso)]/35 bg-transparent text-sm text-[var(--ink-espresso)] placeholder:text-[var(--ink-walnut)]/60 focus:border-[var(--brand-forest)] focus:outline-none"
-                    />
-                  </label>
-                </div>
-
-                <LocationPicker value={location} onChange={handleLocationChange} />
-              </motion.div>
-            )}
-
-            {/* STEP 3: RASA, DUAL RATING, COCOK BUAT & VERDICT */}
-            {isTasteStep && (
-              <motion.div
-                key="step-taste"
-                custom={direction}
-                variants={stepSlideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                className="space-y-5"
-              >
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                      MENU DIPESAN
+                    <span className="text-xs font-bold text-[var(--ink-espresso)]">
+                      Menu yang Dipesan
                     </span>
                     <input
                       type="text"
                       value={menuOrdered}
                       onChange={(e) => setMenuOrdered(e.target.value)}
                       placeholder="V60 Flores Bajawa"
-                      className="mt-1 min-h-[42px] w-full border-b border-[var(--ink-espresso)]/35 bg-transparent text-sm text-[var(--ink-espresso)] focus:border-[var(--brand-forest)] focus:outline-none"
+                      className="mt-1 min-h-[44px] w-full rounded-2xl border border-[var(--border-linen)] bg-[var(--surface-elevated)] px-3.5 text-sm text-[var(--ink-espresso)] placeholder:text-[var(--ink-walnut)]/65 focus:border-[var(--brand-forest)] focus:outline-none"
                     />
                   </label>
 
                   <label className="block">
-                    <span className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                      HARGA (RP)
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-espresso)]">
+                      <Wallet className="h-3 w-3 text-[var(--accent-crema)]" />
+                      Harga (Opsional, Rp)
                     </span>
                     <input
                       type="text"
@@ -624,44 +583,16 @@ export function CaptureView({
                       value={priceText}
                       onChange={(e) => setPriceText(e.target.value)}
                       placeholder="38000"
-                      className="font-mono-meta mt-1 min-h-[42px] w-full border-b border-[var(--ink-espresso)]/35 bg-transparent text-sm text-[var(--ink-espresso)] focus:border-[var(--brand-forest)] focus:outline-none"
+                      className="font-mono-meta mt-1 min-h-[44px] w-full rounded-2xl border border-[var(--border-linen)] bg-[var(--surface-elevated)] px-3.5 text-sm text-[var(--ink-espresso)] placeholder:text-[var(--ink-walnut)]/65 focus:border-[var(--brand-forest)] focus:outline-none"
                     />
                   </label>
                 </div>
 
-                {/* Dual Rating */}
-                <div>
-                  <DualStarRow
-                    label="Rating Kopi"
-                    icon={
-                      <Coffee
-                        size={17}
-                        weight="duotone"
-                        className="text-[var(--accent-terracotta)]"
-                      />
-                    }
-                    value={coffeeRating}
-                    onChange={setCoffeeRating}
-                  />
-                  <DualStarRow
-                    label="Rating Tempat"
-                    icon={
-                      <Storefront
-                        size={17}
-                        weight="duotone"
-                        className="text-[var(--brand-forest)]"
-                      />
-                    }
-                    value={placeRating}
-                    onChange={setPlaceRating}
-                  />
-                </div>
-
                 {/* Brew Method */}
                 <div>
-                  <p className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    METODE SEDUH
-                  </p>
+                  <span className="text-xs font-bold text-[var(--ink-espresso)]">
+                    Metode Seduh
+                  </span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {BREW_METHODS.map((method) => {
                       const active = brewMethod === method;
@@ -670,10 +601,10 @@ export function CaptureView({
                           key={method}
                           type="button"
                           onClick={() => setBrewMethod(method)}
-                          className={`min-h-[34px] border px-2.5 text-xs font-medium transition-colors ${
+                          className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-colors ${
                             active
                               ? "border-[var(--brand-forest)] bg-[var(--brand-forest)] text-[var(--canvas-cream)]"
-                              : "border-[var(--border-linen)] bg-transparent text-[var(--ink-espresso)]"
+                              : "border-[var(--border-linen)] bg-[var(--surface-elevated)] text-[var(--ink-walnut)]"
                           }`}
                         >
                           {method}
@@ -683,11 +614,27 @@ export function CaptureView({
                   </div>
                 </div>
 
+                {/* Dual Rating */}
+                <div className="space-y-2">
+                  <DualStarRow
+                    label="Rating Kopi"
+                    icon={<Coffee className="h-4 w-4 text-[var(--accent-terracotta)]" />}
+                    value={coffeeRating}
+                    onChange={setCoffeeRating}
+                  />
+                  <DualStarRow
+                    label="Rating Tempat"
+                    icon={<Store className="h-4 w-4 text-[var(--brand-forest)]" />}
+                    value={placeRating}
+                    onChange={setPlaceRating}
+                  />
+                </div>
+
                 {/* Flavor Notes */}
                 <div>
-                  <p className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    FLAVOR NOTES
-                  </p>
+                  <span className="text-xs font-bold text-[var(--ink-espresso)]">
+                    Flavor Notes
+                  </span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {FLAVOR_NOTES.map((note) => {
                       const active = flavorNotes.includes(note);
@@ -696,10 +643,10 @@ export function CaptureView({
                           key={note}
                           type="button"
                           onClick={() => toggleItem(note, setFlavorNotes)}
-                          className={`min-h-[34px] border px-2.5 text-xs font-medium transition-colors ${
+                          className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-colors ${
                             active
                               ? "border-[var(--accent-crema)] bg-[var(--accent-crema)] text-[#FAF7F0]"
-                              : "border-[var(--border-linen)] bg-transparent text-[var(--ink-espresso)]"
+                              : "border-[var(--border-linen)] bg-[var(--surface-elevated)] text-[var(--ink-walnut)]"
                           }`}
                         >
                           {note}
@@ -709,65 +656,11 @@ export function CaptureView({
                   </div>
                 </div>
 
-                {/* Cocok Buat (Best For) */}
-                <div>
-                  <p className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    COCOK BUAT
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {BEST_FOR_OPTIONS.map((opt) => {
-                      const active = bestFor.includes(opt);
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => toggleItem(opt, setBestFor)}
-                          className={`min-h-[34px] border px-2.5 text-xs font-medium transition-colors ${
-                            active
-                              ? "border-[var(--ink-espresso)] bg-[var(--ink-espresso)] text-[var(--canvas-cream)]"
-                              : "border-[var(--border-linen)] bg-transparent text-[var(--ink-espresso)]"
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Return Verdict */}
-                <div>
-                  <p className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    VERDICT BALIK LAGI
-                  </p>
-                  <div className="mt-1.5 grid grid-cols-3 border border-[var(--border-linen)]">
-                    {(Object.keys(RETURN_VERDICT_LABELS) as ReturnVerdict[]).map(
-                      (key) => {
-                        const active = returnVerdict === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => setReturnVerdict(key)}
-                            className={`min-h-[38px] text-xs font-semibold transition-colors ${
-                              active
-                                ? "bg-[var(--brand-forest)] text-[var(--canvas-cream)]"
-                                : "bg-transparent text-[var(--ink-walnut)]"
-                            }`}
-                          >
-                            {RETURN_VERDICT_LABELS[key]}
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
-                </div>
-
                 {/* Vibe Tags */}
                 <div>
-                  <p className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    VIBE KEDAI
-                  </p>
+                  <span className="text-xs font-bold text-[var(--ink-espresso)]">
+                    Vibe Tempat
+                  </span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {QUICK_TAGS.map((tag) => {
                       const active = selectedTags.includes(tag);
@@ -776,10 +669,10 @@ export function CaptureView({
                           key={tag}
                           type="button"
                           onClick={() => toggleItem(tag, setSelectedTags)}
-                          className={`min-h-[34px] border px-2.5 text-xs font-medium transition-colors ${
+                          className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-colors ${
                             active
-                              ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)] text-[var(--canvas-cream)]"
-                              : "border-[var(--border-linen)] bg-transparent text-[var(--ink-walnut)]"
+                              ? "border-[var(--ink-espresso)] bg-[var(--ink-espresso)] text-[var(--canvas-cream)]"
+                              : "border-[var(--border-linen)] bg-[var(--surface-elevated)] text-[var(--ink-walnut)]"
                           }`}
                         >
                           #{tag}
@@ -789,30 +682,17 @@ export function CaptureView({
                   </div>
                 </div>
 
-                {/* Next Time Coba & Tasting Notes */}
+                {/* Tasting Notes */}
                 <label className="block">
-                  <span className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    NEXT TIME COBA (PENGINGAT)
-                  </span>
-                  <input
-                    type="text"
-                    value={nextOrderNote}
-                    onChange={(e) => setNextOrderNote(e.target.value)}
-                    placeholder="Contoh: Coba Cold Brew Kenya atau duduk dekat jendela"
-                    className="mt-1 min-h-[42px] w-full border-b border-[var(--ink-espresso)]/35 bg-transparent text-sm text-[var(--ink-espresso)] focus:border-[var(--brand-forest)] focus:outline-none"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="font-mono-meta text-xs text-[var(--ink-walnut)]">
-                    CATATAN RASA &amp; SUASANA
+                  <span className="text-xs font-bold text-[var(--ink-espresso)]">
+                    Catatan Singkat
                   </span>
                   <textarea
                     rows={3}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Tulis kesanmu seperti di buku catatan..."
-                    className="mt-1.5 w-full border border-[var(--border-linen)] bg-white p-3 text-sm text-[var(--ink-espresso)] focus:border-[var(--brand-forest)] focus:outline-none"
+                    placeholder="Kesan rasa, spot duduk favorit, atau alasan ingin balik lagi..."
+                    className="mt-1 w-full rounded-2xl border border-[var(--border-linen)] bg-[var(--surface-elevated)] p-3 text-sm text-[var(--ink-espresso)] placeholder:text-[var(--ink-walnut)]/65 focus:border-[var(--brand-forest)] focus:outline-none"
                   />
                 </label>
               </motion.div>
@@ -821,49 +701,52 @@ export function CaptureView({
         </div>
 
         {/* Bottom Step Controls */}
-        <div className="mt-6 flex items-center gap-2.5 border-t border-[var(--border-linen)] pt-4">
+        <div className="mt-6 flex items-center gap-2.5">
           {step > 0 && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={() => goToStep(step - 1)}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 border border-[var(--ink-espresso)]/30 px-4 text-xs font-semibold text-[var(--ink-espresso)]"
+              className="flex min-h-[50px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-linen)] bg-[var(--surface-elevated)] px-5 text-xs font-bold text-[var(--ink-espresso)]"
             >
-              <ArrowLeft size={15} weight="bold" />
+              <ArrowLeft className="h-4 w-4" />
               <span>Kembali</span>
-            </button>
+            </motion.button>
           )}
 
           {step < lastStepIndex ? (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.97 }}
               onClick={handleNextStep}
               disabled={photoBusy !== null}
-              className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-md bg-[var(--brand-forest)] px-5 text-sm font-semibold text-[var(--canvas-cream)] disabled:opacity-60"
+              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--brand-forest)] px-6 text-sm font-bold text-[var(--canvas-cream)] shadow-md disabled:opacity-60"
             >
               <span>Lanjut ke {stepLabels[step + 1]}</span>
-              <ArrowRight size={16} weight="bold" />
-            </button>
+              <ArrowRight className="h-4 w-4" />
+            </motion.button>
           ) : (
-            <button
+            <motion.button
               type="submit"
+              whileTap={{ scale: 0.96 }}
               disabled={submitting || photoBusy !== null}
-              className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-md bg-[var(--accent-terracotta)] px-5 text-sm font-semibold text-[var(--canvas-cream)] disabled:opacity-60"
+              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent-terracotta)] px-6 text-sm font-bold text-[var(--canvas-cream)] shadow-md disabled:opacity-60"
             >
               {submitting ? (
-                <SpinnerGap size={16} className="animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : status === "visited" ? (
-                <Stamp size={17} weight="duotone" />
+                <Stamp className="h-4 w-4" />
               ) : (
-                <BookmarkSimple size={17} weight="duotone" />
+                <Bookmark className="h-4 w-4" />
               )}
               <span>
                 {submitting
                   ? "Menyimpan..."
                   : status === "visited"
-                    ? "Stempel ke Buku"
-                    : "Simpan ke Wishlist"}
+                    ? "Stempel ke Paspor"
+                    : "Simpan Wishlist"}
               </span>
-            </button>
+            </motion.button>
           )}
         </div>
       </form>

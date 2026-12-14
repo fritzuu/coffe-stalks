@@ -113,51 +113,56 @@ async function run() {
         pageErrors.push(err.message);
       });
 
-      // 1. Cover
       await page.goto(URL, { waitUntil: "networkidle" });
-      await page.waitForTimeout(450);
-      reports.push(await inspectPage(page, `${vp.name}:cover`));
+      await page.waitForTimeout(350);
+      reports.push(await inspectPage(page, `${vp.name}:passport`));
 
-      // 2. Open Book -> Table of Contents
-      await page.getByRole("button", { name: "Buka Buku", exact: true }).click();
-      await page.waitForTimeout(450);
-      reports.push(await inspectPage(page, `${vp.name}:index`));
-
-      // 3. Album Spread Page + Share Card Studio
-      const firstPlace = page.locator("button[aria-label^='Buka halaman']").first();
+      // Detail + Share Card Studio
+      const firstPlace = page.locator("button[aria-label^='Buka detail']").first();
       if ((await firstPlace.count()) > 0) {
         await firstPlace.click();
-        await page.waitForTimeout(500);
-        reports.push(await inspectPage(page, `${vp.name}:album-page`));
+        await page.waitForTimeout(400);
+        reports.push(await inspectPage(page, `${vp.name}:detail`));
 
         const shareBtn = page.getByRole("button", { name: "Kartu Share" });
         if ((await shareBtn.count()) > 0) {
           await shareBtn.click();
           await page.waitForTimeout(350);
           reports.push(await inspectPage(page, `${vp.name}:share-card`));
-          await page.getByRole("button", { name: "Tutup Collector Card" }).click();
-          await page.waitForTimeout(250);
+          const closeShareBtn = page.getByRole("button", {
+            name: "Tutup Collector Card",
+          });
+          if ((await closeShareBtn.count()) > 0) {
+            await closeShareBtn.click();
+            await page.waitForTimeout(250);
+          }
+        }
+
+        const backBtn = page.getByRole("button", { name: "Paspor", exact: true }).first();
+        if ((await backBtn.count()) > 0) {
+          await backBtn.click();
+          await page.waitForTimeout(300);
         }
       }
 
-      // 4. Stamp Sheet
-      await page.getByRole("button", { name: "Stempel", exact: true }).click();
-      await page.waitForTimeout(450);
-      reports.push(await inspectPage(page, `${vp.name}:stamp-sheet`));
+      // Gallery tab
+      await page.getByRole("button", { name: "Galeri", exact: true }).click();
+      await page.waitForTimeout(400);
+      reports.push(await inspectPage(page, `${vp.name}:gallery`));
 
-      // 5. Colophon & Coffee DNA
-      await page.getByRole("button", { name: "Kolofon & DNA" }).click();
-      await page.waitForTimeout(450);
-      reports.push(await inspectPage(page, `${vp.name}:colophon-dna`));
-
-      // 6. Map
+      // Map tab
       await page.getByRole("button", { name: "Peta", exact: true }).click();
       await page.waitForTimeout(450);
       reports.push(await inspectPage(page, `${vp.name}:map`));
 
-      // 7. Capture
+      // Insights / Coffee DNA tab
+      await page.getByRole("button", { name: "DNA", exact: true }).click();
+      await page.waitForTimeout(400);
+      reports.push(await inspectPage(page, `${vp.name}:insights`));
+
+      // Capture tab
       await page.getByRole("button", { name: "Cap", exact: true }).click();
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(400);
       reports.push(await inspectPage(page, `${vp.name}:capture`));
 
       for (const r of reports.filter((x) => x.label.startsWith(vp.name))) {

@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  /* CoffeStalks Tactile Book & Paper System */
+  /* CoffeStalks Editorial Design System Tokens */
   --canvas-cream: #faf7f0;
-  --surface-parchment: #f1e9dc;
+  --surface-parchment: #f2eadc;
   --surface-elevated: #ffffff;
   --ink-espresso: #1e1612;
   --ink-walnut: #6b5a4e;
   --brand-forest: #1e3f32;
-  --brand-forest-deep: #142c22;
+  --brand-forest-deep: #152e24;
   --accent-terracotta: #b84a39;
   --accent-crema: #c98a3a;
-  --border-linen: #ddd0bc;
+  --border-linen: #e1d5c3;
   --state-danger: #a63429;
 
   /* Backward-compatible semantic aliases */
@@ -29,7 +29,7 @@
 @layer base {
   html,
   body {
-    background-color: #ebe3d5;
+    background-color: var(--canvas-cream);
     color: var(--ink-espresso);
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
       Roboto, sans-serif;
@@ -53,63 +53,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm desk surface around the physical book on desktop */
-.desk-surface {
-  background-color: #e8dfd0;
+.paper-canvas {
+  background-color: #f3ede0;
   background-image:
-    radial-gradient(rgba(30, 22, 18, 0.045) 0.75px, transparent 0.75px);
-  background-size: 18px 18px;
+    radial-gradient(rgba(30, 63, 50, 0.045) 0.8px, transparent 0.8px),
+    radial-gradient(rgba(184, 74, 57, 0.03) 0.6px, transparent 0.6px);
+  background-size: 20px 20px, 32px 32px;
+  background-position: 0 0, 10px 10px;
 }
 
-/* Open book paper sheet with left spine gutter crease */
-.book-leaf {
-  background-color: var(--canvas-cream);
-  background-image:
-    linear-gradient(
-      90deg,
-      rgba(30, 22, 18, 0.11) 0px,
-      rgba(30, 22, 18, 0.04) 10px,
-      rgba(30, 22, 18, 0.01) 22px,
-      transparent 38px
-    );
-}
-
-/* Tactile bookcloth weave texture for physical cover */
-.book-cloth-weave {
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.03) 0px,
-      rgba(255, 255, 255, 0.03) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0.04) 0px,
-      rgba(0, 0, 0, 0.04) 1px,
-      transparent 1px,
-      transparent 3px
-    );
-}
-
-/* Stacked cream paper edges on right edge of closed book */
-.book-page-stack {
-  background: repeating-linear-gradient(
-    90deg,
-    #f6f0e4 0px,
-    #f6f0e4 2px,
-    #d6c8b2 2px,
-    #d6c8b2 3px
-  );
-}
-
-/* Editorial dotted leader for Table of Contents */
-.toc-leader {
-  background-image: radial-gradient(circle, rgba(107, 90, 78, 0.55) 1px, transparent 1px);
-  background-position: bottom;
-  background-size: 7px 2px;
-  background-repeat: repeat-x;
+.editorial-shadow {
+  box-shadow:
+    0 1px 2px rgba(30, 22, 18, 0.05),
+    0 12px 32px -12px rgba(30, 22, 18, 0.14);
 }
 
 .no-scrollbar {
@@ -119,6 +75,12 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+.perforated-edge {
+  background-image: radial-gradient(circle at 8px 0, transparent 5px, currentColor 5.5px);
+  background-size: 16px 8px;
+  background-repeat: repeat-x;
 }
 
 @media (prefers-reduced-motion: reduce) {

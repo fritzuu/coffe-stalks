@@ -1,42 +1,89 @@
-# DESIGN.md — CoffeStalks Tactile Coffee Album & Semi-Passport (v2)
+# DESIGN.md — CoffeStalks Design System
 
-## 1. Arah Visual: *Physical Field Book & Photo Album (Anti-AI-Slop)*
-**CoffeStalks** dirancang menyerupai **buku album foto semi-paspor fisik** berbahan kain linen & kertas krem hangat — bukan aplikasi dashboard CRUD atau galeri statis.
+## 1. Arah Visual: *Tactile Roastery Editorial & Collectible Passport*
+Desain **CoffeStalks** memadukan kehangatan jurnal kertas analog, keanggunan palet *Roastery Forest & Milk Cream*, serta struktur *Collectible Card* modern dengan *notched badge* yang artistik namun tetap sangat mudah dipahami pengguna.
 
-### Aturan Ketat Anti-AI-Slop
-1. **0 Frosted Glass (`backdrop-blur`) di dalam buku:** Material buku adalah kertas, kain linen, tinta stempel, dan pita kain — bukan kaca buram.
-2. **0 Nested Cards:** Dilarang menumpuk kotak bulat di dalam kotak bulat. Hierarki dibentuk lewat ruang napas (*whitespace*), nomor halaman (`02 / 07`), dan garis tipis `1px`.
-3. **Disiplin Pill & Badge:** Tidak menempelkan 3–4 pill di atas foto. Foto kopi tampil bersih dengan sudut foto (*photo corners*) & bingkai cetak.
-4. **4 Skala Tipografi Tegas:** `Fraunces` (Display judul), `Instrument Serif Italic` (kutipan menu/catatan), `Plus Jakarta Sans` (body UI), dan `IBM Plex Mono` (nomor halaman, koordinat, stempel).
-5. **Icon System (`@phosphor-icons/react`):** Menggunakan gaya **`duotone`** / `regular` (maks 4–6 ikon fungsional per layar), menggantikan `lucide-react` generik.
+**Prinsip Anti-AI-Slop (Dilarang):**
+- Tidak menggunakan tema gelap neon/cyberpunk, gradasi ungu-biru generik, atau font kaku default.
+- Tidak menumpuk teks di atas foto tanpa *scrim gradient* kontras tinggi.
+- Tidak menggunakan warna *mid-tone* di atas *mid-tone* yang menyulitkan keterbacaan di layar HP.
 
 ---
 
-## 2. Palet Warna & Material Buku
+## 2. Palet Warna
+
 | Token CSS | Nama | Hex | Penggunaan |
 |---|---|---|---|
-| `--canvas-cream` | Paper Cream | `#FAF7F0` | Lembaran halaman buku utama |
-| `--surface-parchment` | Warm Parchment | `#F1E9DC` | Tepi kertas, indeks bawah, foto mat |
-| `--surface-elevated` | Print Paper | `#FFFFFF` | Bingkai foto polaroid & kertas cetak |
-| `--ink-espresso` | Deep Espresso | `#1E1612` | Tinta teks utama & kontras tinggi |
-| `--ink-walnut` | Roasted Walnut | `#6B5A4E` | Metadata halaman, koordinat, leader dots |
-| `--brand-forest` | Roastery Forest | `#1E3F32` | Sampul linen default, CTA primer, pita pembatas |
-| `--accent-terracotta` | Terracotta Ink | `#B84A39` | Stempel tinta Visited, tombol wax-seal `+ Cap` |
-| `--accent-crema` | Foil Gold | `#C98A3A` | Foil emas sampul & rating bintang |
-| `--border-linen` | Linen Hairline | `#DFD3C0` | Garis pemisah tipis `1px` |
-
-### 4 Material Sampul Buku (Kustomisasi Pemilik)
-- `forest-cloth`: Kain linen hijau Roastery Forest (`#1E3F32`) + foil emas.
-- `espresso-leather`: Kulit gelap Espresso (`#2A1E18`) + foil emas hangat.
-- `terracotta-linen`: Kain Terracotta (`#9C4031`) + foil krem.
-- `warm-kraft`: Karton Kraft (`#D9C5A5`) + tinta Espresso.
+| `--canvas-cream` | Milk Cream | `#FAF7F0` | Kanvas utama aplikasi (cerah, hangat, menonjolkan foto kopi) |
+| `--surface-parchment` | Warm Parchment | `#F1E9DC` | Kartu sekunder, input field, *bottom sheet*, skeleton loading |
+| `--surface-elevated` | Gallery Paper | `#FFFFFF` | Bingkai polaroid, kartu galeri utama, modal, *Shareable Card* varian terang |
+| `--ink-espresso` | Deep Espresso | `#231A15` | Teks utama, ikon aktif, kontras > 12:1 di atas Milk Cream |
+| `--ink-walnut` | Roasted Walnut | `#6E5D52` | Metadata tanggal, koordinat, label sekunder |
+| `--brand-forest` | Roastery Forest | `#1E3F32` | Warna primer artistik (Hero Dashboard, CTA primer, pin *Wishlist*, tema kartu) |
+| `--accent-terracotta` | Terracotta Stamp | `#B84A39` | Aksi *Cap/Stempel*, pin *Visited*, stempel tinta merah bata |
+| `--accent-crema` | Crema Gold | `#C98A3A` | Rating bintang (Kopi & Tempat), badge favorit/milestone |
+| `--border-linen` | Linen Hairline | `#DED2C0` | Garis pemisah tipis `1px` dan garis putus-putus ala paspor |
+| `--state-danger` | Burnt Sienna | `#A63429` | Konfirmasi hapus & pesan error validasi |
 
 ---
 
-## 3. Arsitektur Pengalaman Buku
-1. **Halaman `00` — Sampul Fisik 3D (`BookCover`):** Punggung buku (*spine*) di kiri, tumpukan kertas (*page stack*) di kanan, pita pembatas atas, judul foil emas. Geser kiri atau tap tepi kanan → animasi 3D `rotateY` membuka sampul.
-2. **Halaman `01` — Daftar Isi Cetak (`TableOfContents`):** Indeks buku dengan *dotted leaders* (`Nama Kedai ········ 02`), dikelompokkan per **Bab / Kota**, pencarian bergaya garis bawah editorial, pita *"Lanjut halaman terakhir"*, dan lompatan cepat ke **Lembar Stempel** & **Kolofon Coffee DNA**.
-3. **Halaman `02..N` — Lembaran Album (`AlbumSpreadPage`):** Gesture **swipe kiri/kanan** (`drag="x"` + `rotateY` 3D) membalik halaman dengan bayangan lipatan *spine*. Menampilkan foto kopi ber-*photo-corners*, sisipan polaroid interior (tap untuk tukar), stempel tinta SVG, Dual Rating minimalis, *Cocok Buat*, *Verdict Balik Lagi* + *"Next Time Coba"*, tombol **Google Maps** (Rust native), dan **Collector Card Studio**.
-4. **Lembar Stempel (`StampSheetPage`):** Kolase stempel paspor di belakang buku + export **Poster Stamp Sheet PNG**.
-5. **Kolofon & Coffee DNA (`ColophonDnaPage`):** Halaman penutup bergaya kolofon buku (karakter rasa, spektrum flavor notes, kota, total kopi, status penyimpanan Android dari Rust, serta **Backup & Restore JSON**).
-6. **Paper Index Bar (`BottomNav`):** Strip tipis solid tanpa blur di bawah buku: **Buku · Indeks · `+ Cap` (wax seal) · Peta · Stempel**.
+## 3. Tipografi
+- **Display & Judul Coffee Shop:** `Fraunces` (SemiBold 600 / Bold 700, tracking `-0.02em`) dengan fallback editorial (`"Iowan Old Style", Georgia, serif`).
+- **Editorial Script Accent (Hemat — maks 1 elemen per layar):** `Instrument Serif Italic` / `Georgia Italic` untuk sapaan personal atau catatan kutipan pada *Shareable Card*.
+- **Body & UI:** `Plus Jakarta Sans` (400 / 500 / 600 / 700) dengan fallback sistem modern.
+- **Metadata (Koordinat GPS, Tanggal Cap, Nomor Seri `#014`):** `IBM Plex Mono` / `JetBrains Mono` (`11px–12px`, `tabular-nums`).
+
+---
+
+## 4. Aset Vector Asli (`src/assets/vectors/`)
+Seluruh vector menggunakan gaya *organic craft* (stroke `1.75px`, `stroke-linecap="round"`, `stroke-linejoin="round"`):
+1. `logo-mark.svg` — Siluet pin lokasi + biji kopi / cangkir berlekuk tangkai (*stalk*) dalam `#1E3F32` & `#FAF7F0`.
+2. `logo-wordmark.svg` — Lockup logo + tipografi `CoffeStalks` untuk header & *brand signature bar* pada *Shareable Card*.
+3. `stamp-classic-seal.svg` — Stempel lingkaran ganda (luar putus-putus, dalam solid).
+4. `stamp-postage-ticket.svg` — Stempel bingkai prangko pos bergerigi tipis dengan nomor seri.
+5. `stamp-botanical-oval.svg` — Stempel oval klasik dengan ornamen daun kopi (khusus spot rating tinggi).
+6. `pin-visited.svg` — Pin lokasi Terracotta (`#B84A39`) dengan ikon cangkir kopi.
+7. `pin-wishlist.svg` — Pin lokasi Roastery Forest (`#1E3F32`) dengan ikon bookmark.
+8. `watermark-pattern.svg` — Tile *line-art* biji kopi & garis kontur peta (opacity 4%–5%) untuk latar Hero Card & Collector Card.
+
+---
+
+## 5. Layout, Grid & Aturan Anti-Tumpang Tindih
+- **Target Viewport:** Mobile Android (`390x844` baseline), shell terpusat rapi di Desktop preview (`1440x900`, `max-w-[440px]`).
+- **Grid 8pt:** Padding tepi layar `16px`, *gutter* antar kartu `12px`, *safe zone* bawah `padding-bottom: 104px` agar konten tidak tertutup *floating bottom bar*.
+- **Touch Target:** Minimal `44×44px` untuk semua tombol, chip filter, bintang rating, dan pin interaktif.
+- **Radius Terukur:** Kartu besar `20px`, kartu kecil/input `14px`, bingkai foto polaroid `10px`, tombol aksi `9999px` (pill) atau `14px`.
+- **Bottom Navigation Bar (3 Item):** `Dashboard` · tombol tengah menonjol **`+ Cap`** (`#B84A39`) · `Peta`.
+
+---
+
+## 6. Spesifikasi Komponen Kunci
+1. **Dashboard Interaktif:**
+   - **Roastery Forest Hero Card (`#1E3F32`):** Watermark biji kopi 5%, sapaan personal, 3 angka statistik (*Spot*, *Area*, *Cap*), dan *milestone progress bar*.
+   - **Recent Memories Strip:** Scroll horizontal kartu foto kopi terbaru.
+   - **Stamp Passport Grid:** Filter (*Semua / Visited / Wishlist / Favorit*) + grid 2-kolom stempel dengan rotasi organik `-2°` hingga `+2°`.
+2. **Peta Interaktif:**
+   - Peta OpenFreeMap *full-bleed* + chip filter melayang + tombol *fit-all*.
+   - *Bottom sheet* preview dengan 2 thumbnail (Kopi & Interior), dual rating, tombol **Buka Memori**, dan **Buat Kartu Share**.
+3. **Form Cap Coffee Shop (3 Blok Lega):**
+   - Blok 1: Location Picker (*Saya di Sini* GPS + *Manual Pinpoint* crosshair + Photon search) + Nama & Area.
+   - Blok 2: 2 Slot Upload Foto (Foto Kopi & Foto Interior) dengan preview instan & info kompresi.
+   - Blok 3: Menu, **Dual Rating (Rating Kopi 1–5 & Rating Tempat 1–5)**, Vibe Tags, catatan, dan CTA **"Stempel ke Paspor"**.
+4. **Interactive Shareable Card (`CoffeStalks Collector Card`):**
+   - Toggle rasio **`9:16` (Story)** & **`4:5` (Feed)** serta 3 tema: *Milk Cream* (`#FAF7F0`), *Forest Editorial* (`#1E3F32`), dan *Warm Kraft* (`#EBDCC6`).
+   - Anatomi anti-overlap: *Top Notched Pill* (`COFFESTALKS · #014`) → Kolase Foto Kopi + Polaroid Interior → *Bottom Notched Pill* (Skor rata-rata) → Nama Tempat, Area, Koordinat, Menu, & 2-kolom Dual Rating → *Brand Signature Bar* dengan logo `CoffeStalks` & tanggal.
+
+---
+
+## 7. Koreografi Animasi & Aksesibilitas
+- **Stamp Thud (`animate-stamp-thud`):** Hentakan stempel `scale(1.2) rotate(-5deg) → scale(1)` (280ms) saat menyimpan kunjungan.
+- **3D Card Tilt & Paper Sheen:** Kemiringan halus `±6deg` + pantulan cahaya kertas mengikuti sentuhan di *Collector Card*.
+- **Soft Hero Reveal (`animate-soft-reveal`):** Muncul halus `translateY(10px) → 0` (320ms).
+- **Reduced Motion:** Wajib mematuhi `@media (prefers-reduced-motion: reduce)` dengan menonaktifkan gerakan/skala dan mempertahankan *fade* minimal.
+
+---
+
+## 8. State Wajib di Setiap Layar
+- **Empty State:** Dashboard kosong menampilkan ilustrasi paspor + CTA *"Cap Kopi Pertama"*; Peta kosong menampilkan banner non-intrusif untuk tambah pin.
+- **Loading State:** Skeleton `#F1E9DC` saat memuat SQLite/peta; spinner jelas saat mengunci GPS atau merender PNG *Collector Card*.
+- **Error State:** Izin GPS ditolak → otomatis jatuh ke *Manual Pinpoint*; offline → mode peta cadangan & input area manual tanpa memblokir simpan; gagal kompresi foto → pesan spesifik + tombol pilih ulang.

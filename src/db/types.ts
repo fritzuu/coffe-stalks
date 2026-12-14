@@ -2,16 +2,6 @@ export type PlaceStatus = "visited" | "wishlist";
 
 export type StampStyle = "classic-round" | "double-rect" | "roastery-oval";
 
-export type CoverTheme =
-  | "forest-cloth"
-  | "espresso-leather"
-  | "terracotta-linen"
-  | "warm-kraft";
-
-export type CoverEmblem = "coffee-seal" | "compass-rose" | "leaf-crest";
-
-export type ReturnVerdict = "must-return" | "occasional" | "once-enough";
-
 export const QUICK_TAGS = [
   "Slow Bar",
   "Manual Brew",
@@ -41,46 +31,14 @@ export const FLAVOR_NOTES = [
   "Bold",
 ] as const;
 
-export const BEST_FOR_OPTIONS = [
-  "Nugas / WFH",
-  "Ngobrol Santai",
-  "Me-Time",
-  "Kopi Cepat",
-  "Baca Buku",
-  "Foto Estetik",
-] as const;
-
-export const RETURN_VERDICT_LABELS: Record<ReturnVerdict, string> = {
-  "must-return": "Wajib Balik",
-  occasional: "Sesekali",
-  "once-enough": "Cukup Sekali",
-};
-
 export type QuickTag = (typeof QUICK_TAGS)[number];
 export type BrewMethod = (typeof BREW_METHODS)[number];
 export type FlavorNote = (typeof FLAVOR_NOTES)[number];
-export type BestForOption = (typeof BEST_FOR_OPTIONS)[number];
-
-export interface BookSettings {
-  ownerName: string;
-  volumeTitle: string;
-  coverTheme: CoverTheme;
-  emblem: CoverEmblem;
-  updatedAt: string;
-}
-
-export interface UpdateBookSettingsInput {
-  ownerName?: string;
-  volumeTitle?: string;
-  coverTheme?: CoverTheme;
-  emblem?: CoverEmblem;
-}
 
 export interface Place {
   id: string;
   name: string;
   area: string;
-  chapter: string | null;
   latitude: number;
   longitude: number;
   status: PlaceStatus;
@@ -102,9 +60,6 @@ export interface Visit {
   placeRating: number | null;
   notes: string | null;
   tags: string[];
-  bestFor: string[];
-  returnVerdict: ReturnVerdict | null;
-  nextOrderNote: string | null;
   coffeePhotoPath: string | null;
   interiorPhotoPath: string | null;
   createdAt: string;
@@ -131,7 +86,6 @@ export interface CreatePlaceInput {
   id?: string;
   name: string;
   area: string;
-  chapter?: string | null;
   latitude: number;
   longitude: number;
   status: PlaceStatus;
@@ -141,7 +95,6 @@ export interface CreatePlaceInput {
 export interface UpdatePlaceInput {
   name?: string;
   area?: string;
-  chapter?: string | null;
   latitude?: number;
   longitude?: number;
   status?: PlaceStatus;
@@ -161,9 +114,6 @@ export interface CreateVisitInput {
   placeRating?: number | null;
   notes?: string | null;
   tags?: string[];
-  bestFor?: string[];
-  returnVerdict?: ReturnVerdict | null;
-  nextOrderNote?: string | null;
   coffeePhotoPath?: string | null;
   interiorPhotoPath?: string | null;
 }
@@ -179,18 +129,8 @@ export interface UpdateVisitInput {
   placeRating?: number | null;
   notes?: string | null;
   tags?: string[];
-  bestFor?: string[];
-  returnVerdict?: ReturnVerdict | null;
-  nextOrderNote?: string | null;
   coffeePhotoPath?: string | null;
   interiorPhotoPath?: string | null;
-}
-
-export interface AlbumBackupData {
-  schemaVersion: 4;
-  exportedAt: string;
-  bookSettings: BookSettings;
-  places: PlaceWithVisits[];
 }
 
 export interface SqlExecutor {

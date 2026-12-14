@@ -1,11 +1,11 @@
 import {
   Crosshair,
-  GpsFix,
-  MagnifyingGlass,
+  Loader2,
+  LocateFixed,
   MapPin,
-  SpinnerGap,
-  WifiSlash,
-} from "@phosphor-icons/react";
+  Search,
+  WifiOff,
+} from "lucide-react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
@@ -257,9 +257,9 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
           }`}
         >
           {gpsStatus === "locating" ? (
-            <SpinnerGap size={16} className="animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <GpsFix size={16} weight="duotone" />
+            <LocateFixed className="h-4 w-4" />
           )}
           <span>Saya di Sini</span>
         </button>
@@ -273,7 +273,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
               : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]"
           }`}
         >
-          <Crosshair size={16} weight="duotone" />
+          <Crosshair className="h-4 w-4" />
           <span>Manual Pinpoint</span>
         </button>
       </div>
@@ -295,7 +295,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
       {/* Photon Search Input (Manual mode helper) */}
       <div className="relative">
         <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3">
-          <MagnifyingGlass size={16} className="shrink-0 text-[var(--ink-secondary)]" />
+          <Search className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
           <input
             type="text"
             value={searchQuery}
@@ -310,7 +310,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
             aria-label="Cari lokasi di peta"
           />
           {searching && (
-            <SpinnerGap size={16} className="shrink-0 animate-spin text-[var(--ink-secondary)]" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--ink-secondary)]" />
           )}
         </div>
 
@@ -323,7 +323,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
                   onClick={() => handleSelectSearchResult(item)}
                   className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-[var(--bg-surface)]"
                 >
-                  <MapPin size={16} weight="duotone" className="mt-0.5 shrink-0 text-[var(--accent-visited)]" />
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-visited)]" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
                       {item.name}
@@ -351,7 +351,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
           >
             <div className="-mt-6 flex flex-col items-center">
               <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-[var(--bg-canvas)] bg-[var(--accent-visited)] text-[var(--bg-canvas)] shadow-md">
-                <MapPin size={16} weight="fill" />
+                <MapPin className="h-4 w-4" />
               </div>
               <span className="mt-1 h-2 w-2 rounded-full bg-[var(--ink-primary)]/40" />
             </div>
@@ -369,9 +369,9 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
               className="pointer-events-auto inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/95 px-2.5 text-[11px] font-semibold text-[var(--ink-primary)] shadow-sm disabled:opacity-60"
             >
               {geocodingArea ? (
-                <SpinnerGap size={13} className="animate-spin" />
+                <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
-                <Crosshair size={13} weight="duotone" className="text-[var(--accent-visited)]" />
+                <Crosshair className="h-3 w-3 text-[var(--accent-visited)]" />
               )}
               <span>Deteksi Area</span>
             </button>
@@ -380,7 +380,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
       ) : (
         <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
           <div className="flex items-start gap-2">
-            <WifiSlash size={16} weight="duotone" className="mt-0.5 shrink-0 text-[var(--accent-visited)]" />
+            <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-visited)]" />
             <p className="text-xs text-[var(--ink-secondary)]">
               Peta geser tidak tersedia (offline atau tanpa WebGL). Kamu tetap
               bisa memasukkan koordinat secara manual di bawah ini.
