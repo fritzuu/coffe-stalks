@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Default capability for Kopi Passport main window","local":true,"windows":["main"],"permissions":["core:default"]}}
+{"default":{"identifier":"default","description":"Default capability for Kopi Passport main window","local":true,"windows":["main"],"permissions":["core:default","sql:default","sql:allow-execute","sql:allow-select","sql:allow-load","fs:default","fs:allow-app-read-recursive","fs:allow-app-write-recursive","geolocation:default"]}}

@@ -1,0 +1,365 @@
+import type {
+  CreatePlaceInput,
+  CreateVisitInput,
+  PassportStats,
+  Place,
+  PlaceStatus,
+  PlaceWithVisits,
+  SqlExecutor,
+  StampStyle,
+  UpdatePlaceInput,
+  UpdateVisitInput,
+  Visit,
+} from "./types";
+import {
+  sanitizeCreatePlace,
+  sanitizeCreateVisit,
+  sanitizeUpdatePlace,
+  sanitizeUpdateVisit,
+} from "./validation";
+
+interface PlaceRow {
+  id: string;
+  name: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  status: PlaceStatus;
+  stamp_style: StampStyle;
+  created_at: string;
+  updated_at: string;
+}
+
+interface VisitRow {
+  id: string;
+  place_id: string;
+  visited_at: string;
+  menu_ordered: string | null;
+  rating: number | null;
+  notes: string | null;
+  tags_json: string;
+  coffee_photo_path: string | null;
+  interior_photo_path: string | null;
+  created_at: string;
+}
+
+function generateId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function mapPlaceRow(row: PlaceRow): Place {
+  return {
+    id: row.id,
+    name: row.name,
+    area: row.area,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    status: row.status,
+    stampStyle: row.stamp_style,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function parseTagsJson(raw: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((item): item is string => typeof item === "string");
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+function mapVisitRow(row: VisitRow): Visit {
+  return {
+    id: row.id,
+    placeId: row.place_id,
+    visitedAt: row.visited_at,
+    menuOrdered: row.menu_ordered,
+    rating: row.rating,
+    notes: row.notes,
+    tags: parseTagsJson(row.tags_json),
+    coffeePhotoPath: row.coffee_photo_path,
+    interiorPhotoPath: row.interior_photo_path,
+    createdAt: row.created_at,
+  };
+}
+
+export class KopiRepository {
+  private readonly sql: SqlExecutor;
+
+  constructor(executor: SqlExecutor) {
+    this.sql = executor;
+  }
+
+  async createPlace(input: CreatePlaceInput): Promise<Place> {
+    const clean = sanitizeCreatePlace(input);
+    const id = input.id?.trim() || generateId("plc");
+    const now = new Date().toISOString();
+
+    await this.sql.execute(
+      `INSERT INTO places (id, name, area, latitude, longitude, status, stamp_style, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        clean.name,
+        clean.area,
+        clean.latitude,
+        clean.longitude,
+        clean.status,
+        clean.stampStyle,
+        now,
+        now,
+      ]
+    );
+
+    const created = await this.getPlaceById(id);
+    if (!created) {
+      throw new Error("Gagal membaca tempat yang baru disimpan.");
+    }
+    return created;
+  }
+
+  async getPlaceById(id: string): Promise<Place | null> {
+    const rows = await this.sql.select<PlaceRow>(
+      `SELECT id, name, area, latitude, longitude, status, stamp_style, created_at, updated_at
+       FROM places WHERE id = $1`,
+      [id]
+    );
+    const row = rows[0];
+    return row ? mapPlaceRow(row) : null;
+  }
+
+  async listPlaces(status?: PlaceStatus): Promise<Place[]> {
+    const rows = status
+      ? await this.sql.select<PlaceRow>(
+          `SELECT id, name, area, latitude, longitude, status, stamp_style, created_at, updated_at
+           FROM places WHERE status = $1 ORDER BY updated_at DESC`,
+          [status]
+        )
+      : await this.sql.select<PlaceRow>(
+          `SELECT id, name, area, latitude, longitude, status, stamp_style, created_at, updated_at
+           FROM places ORDER BY updated_at DESC`
+        );
+    return rows.map(mapPlaceRow);
+  }
+
+  async updatePlace(id: string, input: UpdatePlaceInput): Promise<Place | null> {
+    const existing = await this.getPlaceById(id);
+    if (!existing) return null;
+
+    const clean = sanitizeUpdatePlace(input);
+    const updatedAt = new Date().toISOString();
+
+    await this.sql.execute(
+      `UPDATE places
+       SET name = $1, area = $2, latitude = $3, longitude = $4, status = $5, stamp_style = $6, updated_at = $7
+       WHERE id = $8`,
+      [
+        clean.name ?? existing.name,
+        clean.area ?? existing.area,
+        clean.latitude ?? existing.latitude,
+        clean.longitude ?? existing.longitude,
+        clean.status ?? existing.status,
+        clean.stampStyle ?? existing.stampStyle,
+        updatedAt,
+        id,
+      ]
+    );
+
+    return this.getPlaceById(id);
+  }
+
+  async deletePlace(id: string): Promise<{ deleted: boolean; photoPaths: string[] }> {
+    const visits = await this.listVisitsByPlace(id);
+    const photoPaths: string[] = [];
+    for (const v of visits) {
+      if (v.coffeePhotoPath) photoPaths.push(v.coffeePhotoPath);
+      if (v.interiorPhotoPath) photoPaths.push(v.interiorPhotoPath);
+    }
+
+    await this.sql.execute(`PRAGMA foreign_keys = ON`);
+    const result = await this.sql.execute(`DELETE FROM places WHERE id = $1`, [id]);
+    return {
+      deleted: result.rowsAffected > 0,
+      photoPaths,
+    };
+  }
+
+  async createVisit(input: CreateVisitInput): Promise<Visit> {
+    const clean = sanitizeCreateVisit(input);
+    const place = await this.getPlaceById(clean.placeId);
+    if (!place) {
+      throw new Error(`Tempat dengan id '${clean.placeId}' tidak ditemukan.`);
+    }
+
+    const id = input.id?.trim() || generateId("vst");
+    const now = new Date().toISOString();
+
+    await this.sql.execute(
+      `INSERT INTO visits (id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        id,
+        clean.placeId,
+        clean.visitedAt,
+        clean.menuOrdered,
+        clean.rating,
+        clean.notes,
+        JSON.stringify(clean.tags),
+        clean.coffeePhotoPath,
+        clean.interiorPhotoPath,
+        now,
+      ]
+    );
+
+    if (place.status !== "visited") {
+      await this.updatePlace(place.id, { status: "visited" });
+    } else {
+      await this.sql.execute(`UPDATE places SET updated_at = $1 WHERE id = $2`, [
+        now,
+        place.id,
+      ]);
+    }
+
+    const created = await this.getVisitById(id);
+    if (!created) {
+      throw new Error("Gagal membaca kunjungan yang baru disimpan.");
+    }
+    return created;
+  }
+
+  async getVisitById(id: string): Promise<Visit | null> {
+    const rows = await this.sql.select<VisitRow>(
+      `SELECT id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
+       FROM visits WHERE id = $1`,
+      [id]
+    );
+    const row = rows[0];
+    return row ? mapVisitRow(row) : null;
+  }
+
+  async listVisitsByPlace(placeId: string): Promise<Visit[]> {
+    const rows = await this.sql.select<VisitRow>(
+      `SELECT id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
+       FROM visits WHERE place_id = $1 ORDER BY visited_at DESC`,
+      [placeId]
+    );
+    return rows.map(mapVisitRow);
+  }
+
+  async updateVisit(id: string, input: UpdateVisitInput): Promise<Visit | null> {
+    const existing = await this.getVisitById(id);
+    if (!existing) return null;
+
+    const clean = sanitizeUpdateVisit(input);
+    const nextVisitedAt = clean.visitedAt ?? existing.visitedAt;
+    const nextMenu =
+      input.menuOrdered !== undefined ? (clean.menuOrdered ?? null) : existing.menuOrdered;
+    const nextRating =
+      input.rating !== undefined ? (clean.rating ?? null) : existing.rating;
+    const nextNotes =
+      input.notes !== undefined ? (clean.notes ?? null) : existing.notes;
+    const nextTags = clean.tags ?? existing.tags;
+    const nextCoffeePhoto =
+      input.coffeePhotoPath !== undefined
+        ? (clean.coffeePhotoPath ?? null)
+        : existing.coffeePhotoPath;
+    const nextInteriorPhoto =
+      input.interiorPhotoPath !== undefined
+        ? (clean.interiorPhotoPath ?? null)
+        : existing.interiorPhotoPath;
+
+    await this.sql.execute(
+      `UPDATE visits
+       SET visited_at = $1, menu_ordered = $2, rating = $3, notes = $4, tags_json = $5, coffee_photo_path = $6, interior_photo_path = $7
+       WHERE id = $8`,
+      [
+        nextVisitedAt,
+        nextMenu,
+        nextRating,
+        nextNotes,
+        JSON.stringify(nextTags),
+        nextCoffeePhoto,
+        nextInteriorPhoto,
+        id,
+      ]
+    );
+
+    return this.getVisitById(id);
+  }
+
+  async deleteVisit(id: string): Promise<{ deleted: boolean; photoPaths: string[] }> {
+    const existing = await this.getVisitById(id);
+    if (!existing) return { deleted: false, photoPaths: [] };
+
+    const photoPaths: string[] = [];
+    if (existing.coffeePhotoPath) photoPaths.push(existing.coffeePhotoPath);
+    if (existing.interiorPhotoPath) photoPaths.push(existing.interiorPhotoPath);
+
+    const result = await this.sql.execute(`DELETE FROM visits WHERE id = $1`, [id]);
+    return {
+      deleted: result.rowsAffected > 0,
+      photoPaths,
+    };
+  }
+
+  async listPlacesWithVisits(status?: PlaceStatus): Promise<PlaceWithVisits[]> {
+    const places = await this.listPlaces(status);
+    const visitsRows = await this.sql.select<VisitRow>(
+      `SELECT id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
+       FROM visits ORDER BY visited_at DESC`
+    );
+
+    const visitsByPlace = new Map<string, Visit[]>();
+    for (const row of visitsRows) {
+      const visit = mapVisitRow(row);
+      const list = visitsByPlace.get(visit.placeId) ?? [];
+      list.push(visit);
+      visitsByPlace.set(visit.placeId, list);
+    }
+
+    return places.map((place) => {
+      const visits = visitsByPlace.get(place.id) ?? [];
+      const rated = visits
+        .map((v) => v.rating)
+        .filter((r): r is number => r !== null);
+      const averageRating =
+        rated.length > 0
+          ? Math.round((rated.reduce((sum, r) => sum + r, 0) / rated.length) * 10) / 10
+          : null;
+
+      return {
+        ...place,
+        visits,
+        visitCount: visits.length,
+        latestVisit: visits[0] ?? null,
+        averageRating,
+      };
+    });
+  }
+
+  async getStats(): Promise<PassportStats> {
+    const places = await this.listPlacesWithVisits();
+    const visited = places.filter((p) => p.status === "visited");
+    const wishlist = places.filter((p) => p.status === "wishlist");
+    const uniqueAreas = new Set(
+      visited.map((p) => p.area.trim().toLowerCase())
+    ).size;
+    const totalStamps = visited.reduce((sum, p) => sum + Math.max(1, p.visitCount), 0);
+
+    return {
+      totalPlaces: places.length,
+      visitedPlaces: visited.length,
+      wishlistPlaces: wishlist.length,
+      uniqueAreas,
+      totalStamps,
+    };
+  }
+}

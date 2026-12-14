@@ -1,0 +1,255 @@
+import type {
+  CreatePlaceInput,
+  CreateVisitInput,
+  PlaceStatus,
+  StampStyle,
+  UpdatePlaceInput,
+  UpdateVisitInput,
+} from "./types";
+
+export class ValidationError extends Error {
+  readonly field: string;
+
+  constructor(field: string, message: string) {
+    super(message);
+    this.name = "ValidationError";
+    this.field = field;
+  }
+}
+
+const VALID_STATUSES: readonly PlaceStatus[] = ["visited", "wishlist"];
+const VALID_STAMP_STYLES: readonly StampStyle[] = [
+  "classic-round",
+  "double-rect",
+  "roastery-oval",
+];
+
+export function validateNonEmptyText(
+  value: string,
+  field: string,
+  maxLength = 120
+): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new ValidationError(field, `${field} wajib diisi.`);
+  }
+  if (trimmed.length > maxLength) {
+    throw new ValidationError(
+      field,
+      `${field} maksimal ${maxLength} karakter.`
+    );
+  }
+  return trimmed;
+}
+
+export function validateLatitude(latitude: number): number {
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    throw new ValidationError(
+      "latitude",
+      "Latitude harus berupa angka antara -90 dan 90."
+    );
+  }
+  return latitude;
+}
+
+export function validateLongitude(longitude: number): number {
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new ValidationError(
+      "longitude",
+      "Longitude harus berupa angka antara -180 dan 180."
+    );
+  }
+  return longitude;
+}
+
+export function validateStatus(status: string): PlaceStatus {
+  if (!VALID_STATUSES.includes(status as PlaceStatus)) {
+    throw new ValidationError(
+      "status",
+      "Status harus 'visited' atau 'wishlist'."
+    );
+  }
+  return status as PlaceStatus;
+}
+
+export function validateStampStyle(style: string): StampStyle {
+  if (!VALID_STAMP_STYLES.includes(style as StampStyle)) {
+    throw new ValidationError(
+      "stampStyle",
+      "Gaya stempel tidak dikenali."
+    );
+  }
+  return style as StampStyle;
+}
+
+export function validateRating(rating: number | null | undefined): number | null {
+  if (rating === null || rating === undefined) {
+    return null;
+  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new ValidationError(
+      "rating",
+      "Rating harus bilangan bulat antara 1 sampai 5."
+    );
+  }
+  return rating;
+}
+
+export function validateTags(tags: string[] | undefined): string[] {
+  if (!tags) return [];
+  const cleaned = tags
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0 && t.length <= 40);
+  return Array.from(new Set(cleaned)).slice(0, 10);
+}
+
+export function validateIsoDate(value: string, field: string): string {
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) {
+    throw new ValidationError(field, `${field} harus format tanggal ISO valid.`);
+  }
+  return new Date(parsed).toISOString();
+}
+
+export function validateOptionalText(
+  value: string | null | undefined,
+  field: string,
+  maxLength: number
+): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > maxLength) {
+    throw new ValidationError(
+      field,
+      `${field} maksimal ${maxLength} karakter.`
+    );
+  }
+  return trimmed;
+}
+
+export function pickDefaultStampStyle(seed: string): StampStyle {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return VALID_STAMP_STYLES[hash % VALID_STAMP_STYLES.length] ?? "classic-round";
+}
+
+export function sanitizeCreatePlace(input: CreatePlaceInput): {
+  name: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  status: PlaceStatus;
+  stampStyle: StampStyle;
+} {
+  const name = validateNonEmptyText(input.name, "name", 100);
+  const area = validateNonEmptyText(input.area, "area", 120);
+  const latitude = validateLatitude(input.latitude);
+  const longitude = validateLongitude(input.longitude);
+  const status = validateStatus(input.status);
+  const stampStyle = input.stampStyle
+    ? validateStampStyle(input.stampStyle)
+    : pickDefaultStampStyle(name);
+
+  return { name, area, latitude, longitude, status, stampStyle };
+}
+
+export function sanitizeUpdatePlace(input: UpdatePlaceInput): UpdatePlaceInput {
+  const out: UpdatePlaceInput = {};
+  if (input.name !== undefined) {
+    out.name = validateNonEmptyText(input.name, "name", 100);
+  }
+  if (input.area !== undefined) {
+    out.area = validateNonEmptyText(input.area, "area", 120);
+  }
+  if (input.latitude !== undefined) {
+    out.latitude = validateLatitude(input.latitude);
+  }
+  if (input.longitude !== undefined) {
+    out.longitude = validateLongitude(input.longitude);
+  }
+  if (input.status !== undefined) {
+    out.status = validateStatus(input.status);
+  }
+  if (input.stampStyle !== undefined) {
+    out.stampStyle = validateStampStyle(input.stampStyle);
+  }
+  return out;
+}
+
+export function sanitizeCreateVisit(input: CreateVisitInput): {
+  placeId: string;
+  visitedAt: string;
+  menuOrdered: string | null;
+  rating: number | null;
+  notes: string | null;
+  tags: string[];
+  coffeePhotoPath: string | null;
+  interiorPhotoPath: string | null;
+} {
+  const placeId = validateNonEmptyText(input.placeId, "placeId", 80);
+  const visitedAt = input.visitedAt
+    ? validateIsoDate(input.visitedAt, "visitedAt")
+    : new Date().toISOString();
+  const menuOrdered = validateOptionalText(input.menuOrdered, "menuOrdered", 120);
+  const rating = validateRating(input.rating);
+  const notes = validateOptionalText(input.notes, "notes", 1000);
+  const tags = validateTags(input.tags);
+  const coffeePhotoPath = validateOptionalText(
+    input.coffeePhotoPath,
+    "coffeePhotoPath",
+    512
+  );
+  const interiorPhotoPath = validateOptionalText(
+    input.interiorPhotoPath,
+    "interiorPhotoPath",
+    512
+  );
+
+  return {
+    placeId,
+    visitedAt,
+    menuOrdered,
+    rating,
+    notes,
+    tags,
+    coffeePhotoPath,
+    interiorPhotoPath,
+  };
+}
+
+export function sanitizeUpdateVisit(input: UpdateVisitInput): UpdateVisitInput {
+  const out: UpdateVisitInput = {};
+  if (input.visitedAt !== undefined) {
+    out.visitedAt = validateIsoDate(input.visitedAt, "visitedAt");
+  }
+  if (input.menuOrdered !== undefined) {
+    out.menuOrdered = validateOptionalText(input.menuOrdered, "menuOrdered", 120);
+  }
+  if (input.rating !== undefined) {
+    out.rating = validateRating(input.rating);
+  }
+  if (input.notes !== undefined) {
+    out.notes = validateOptionalText(input.notes, "notes", 1000);
+  }
+  if (input.tags !== undefined) {
+    out.tags = validateTags(input.tags);
+  }
+  if (input.coffeePhotoPath !== undefined) {
+    out.coffeePhotoPath = validateOptionalText(
+      input.coffeePhotoPath,
+      "coffeePhotoPath",
+      512
+    );
+  }
+  if (input.interiorPhotoPath !== undefined) {
+    out.interiorPhotoPath = validateOptionalText(
+      input.interiorPhotoPath,
+      "interiorPhotoPath",
+      512
+    );
+  }
+  return out;
+}
