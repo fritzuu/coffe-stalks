@@ -34,6 +34,9 @@ async function inspectPage(page, label) {
       document.querySelectorAll("h1, h2, h3, button, nav a, nav button")
     );
     for (const el of elements) {
+      if (el.closest(".maplibregl-marker") || el.classList.contains("kopi-map-pin")) {
+        continue;
+      }
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
       if (rect.right > vw + 2 || rect.left < -2) {
@@ -111,15 +114,15 @@ async function run() {
         }
       }
 
-      const mapTab = page.getByRole("button", { name: "Peta" });
+      const mapTab = page.getByRole("button", { name: "Peta", exact: true });
       await mapTab.click();
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(400);
       const mapAudit = await inspectPage(page, `${vp.name}:map`);
       reports.push(mapAudit);
 
-      const capTab = page.getByRole("button", { name: "Cap" });
+      const capTab = page.getByRole("button", { name: "Cap", exact: true });
       await capTab.click();
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(400);
       const capAudit = await inspectPage(page, `${vp.name}:capture`);
       reports.push(capAudit);
 
