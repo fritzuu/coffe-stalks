@@ -1,8 +1,12 @@
 import type {
+  CoverEmblem,
+  CoverTheme,
   CreatePlaceInput,
   CreateVisitInput,
   PlaceStatus,
+  ReturnVerdict,
   StampStyle,
+  UpdateBookSettingsInput,
   UpdatePlaceInput,
   UpdateVisitInput,
 } from "./types";
@@ -22,6 +26,22 @@ const VALID_STAMP_STYLES: readonly StampStyle[] = [
   "classic-round",
   "double-rect",
   "roastery-oval",
+];
+const VALID_COVER_THEMES: readonly CoverTheme[] = [
+  "forest-cloth",
+  "espresso-leather",
+  "terracotta-linen",
+  "warm-kraft",
+];
+const VALID_COVER_EMBLEMS: readonly CoverEmblem[] = [
+  "coffee-seal",
+  "compass-rose",
+  "leaf-crest",
+];
+const VALID_VERDICTS: readonly ReturnVerdict[] = [
+  "must-return",
+  "occasional",
+  "once-enough",
 ];
 
 export function validateNonEmptyText(
@@ -77,6 +97,30 @@ export function validateStampStyle(style: string): StampStyle {
     throw new ValidationError("stampStyle", "Gaya stempel tidak dikenali.");
   }
   return style as StampStyle;
+}
+
+export function validateCoverTheme(theme: string): CoverTheme {
+  if (!VALID_COVER_THEMES.includes(theme as CoverTheme)) {
+    throw new ValidationError("coverTheme", "Tema sampul tidak dikenali.");
+  }
+  return theme as CoverTheme;
+}
+
+export function validateCoverEmblem(emblem: string): CoverEmblem {
+  if (!VALID_COVER_EMBLEMS.includes(emblem as CoverEmblem)) {
+    throw new ValidationError("emblem", "Emblem sampul tidak dikenali.");
+  }
+  return emblem as CoverEmblem;
+}
+
+export function validateReturnVerdict(
+  verdict: string | null | undefined
+): ReturnVerdict | null {
+  if (verdict === null || verdict === undefined || verdict === "") return null;
+  if (!VALID_VERDICTS.includes(verdict as ReturnVerdict)) {
+    throw new ValidationError("returnVerdict", "Verdict kunjungan tidak valid.");
+  }
+  return verdict as ReturnVerdict;
 }
 
 export function validateRating(
@@ -153,6 +197,14 @@ export function validateOptionalText(
   return trimmed;
 }
 
+export function deriveChapterFromArea(area: string): string {
+  const parts = area
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts[parts.length - 1] ?? area.trim();
+}
+
 export function pickDefaultStampStyle(seed: string): StampStyle {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
@@ -161,9 +213,29 @@ export function pickDefaultStampStyle(seed: string): StampStyle {
   return VALID_STAMP_STYLES[hash % VALID_STAMP_STYLES.length] ?? "classic-round";
 }
 
+export function sanitizeBookSettings(
+  input: UpdateBookSettingsInput
+): UpdateBookSettingsInput {
+  const out: UpdateBookSettingsInput = {};
+  if (input.ownerName !== undefined) {
+    out.ownerName = validateNonEmptyText(input.ownerName, "ownerName", 60);
+  }
+  if (input.volumeTitle !== undefined) {
+    out.volumeTitle = validateNonEmptyText(input.volumeTitle, "volumeTitle", 80);
+  }
+  if (input.coverTheme !== undefined) {
+    out.coverTheme = validateCoverTheme(input.coverTheme);
+  }
+  if (input.emblem !== undefined) {
+    out.emblem = validateCoverEmblem(input.emblem);
+  }
+  return out;
+}
+
 export function sanitizeCreatePlace(input: CreatePlaceInput): {
   name: string;
   area: string;
+  chapter: string | null;
   latitude: number;
   longitude: number;
   status: PlaceStatus;
@@ -171,6 +243,9 @@ export function sanitizeCreatePlace(input: CreatePlaceInput): {
 } {
   const name = validateNonEmptyText(input.name, "name", 100);
   const area = validateNonEmptyText(input.area, "area", 120);
+  const chapter =
+    validateOptionalText(input.chapter, "chapter", 60) ??
+    deriveChapterFromArea(area);
   const latitude = validateLatitude(input.latitude);
   const longitude = validateLongitude(input.longitude);
   const status = validateStatus(input.status);
@@ -178,7 +253,7 @@ export function sanitizeCreatePlace(input: CreatePlaceInput): {
     ? validateStampStyle(input.stampStyle)
     : pickDefaultStampStyle(name);
 
-  return { name, area, latitude, longitude, status, stampStyle };
+  return { name, area, chapter, latitude, longitude, status, stampStyle };
 }
 
 export function sanitizeUpdatePlace(input: UpdatePlaceInput): UpdatePlaceInput {
@@ -188,6 +263,9 @@ export function sanitizeUpdatePlace(input: UpdatePlaceInput): UpdatePlaceInput {
   }
   if (input.area !== undefined) {
     out.area = validateNonEmptyText(input.area, "area", 120);
+  }
+  if (input.chapter !== undefined) {
+    out.chapter = validateOptionalText(input.chapter, "chapter", 60);
   }
   if (input.latitude !== undefined) {
     out.latitude = validateLatitude(input.latitude);
@@ -216,6 +294,9 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
   placeRating: number | null;
   notes: string | null;
   tags: string[];
+  bestFor: string[];
+  returnVerdict: ReturnVerdict | null;
+  nextOrderNote: string | null;
   coffeePhotoPath: string | null;
   interiorPhotoPath: string | null;
 } {
@@ -233,6 +314,13 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
   const rating = deriveOverallRating(explicitRating, coffeeRating, placeRating);
   const notes = validateOptionalText(input.notes, "notes", 1000);
   const tags = validateTags(input.tags);
+  const bestFor = validateTags(input.bestFor);
+  const returnVerdict = validateReturnVerdict(input.returnVerdict);
+  const nextOrderNote = validateOptionalText(
+    input.nextOrderNote,
+    "nextOrderNote",
+    160
+  );
   const coffeePhotoPath = validateOptionalText(
     input.coffeePhotoPath,
     "coffeePhotoPath",
@@ -256,6 +344,9 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
     placeRating,
     notes,
     tags,
+    bestFor,
+    returnVerdict,
+    nextOrderNote,
     coffeePhotoPath,
     interiorPhotoPath,
   };
@@ -292,6 +383,19 @@ export function sanitizeUpdateVisit(input: UpdateVisitInput): UpdateVisitInput {
   }
   if (input.tags !== undefined) {
     out.tags = validateTags(input.tags);
+  }
+  if (input.bestFor !== undefined) {
+    out.bestFor = validateTags(input.bestFor);
+  }
+  if (input.returnVerdict !== undefined) {
+    out.returnVerdict = validateReturnVerdict(input.returnVerdict);
+  }
+  if (input.nextOrderNote !== undefined) {
+    out.nextOrderNote = validateOptionalText(
+      input.nextOrderNote,
+      "nextOrderNote",
+      160
+    );
   }
   if (input.coffeePhotoPath !== undefined) {
     out.coffeePhotoPath = validateOptionalText(

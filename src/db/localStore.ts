@@ -1,28 +1,40 @@
 import { SNAPSHOT_PLACES, computeStats } from "../features/passport/mockData";
 import { deleteStoredPhotos } from "../lib/photo";
-import { KopiRepository } from "./repository";
+import { DEFAULT_BOOK_SETTINGS, KopiRepository } from "./repository";
 import { createTauriSqlExecutor, isTauriRuntime } from "./tauriExecutor";
 import type {
+  AlbumBackupData,
+  BookSettings,
   CreatePlaceInput,
   CreateVisitInput,
   PassportStats,
   Place,
   PlaceWithVisits,
+  UpdateBookSettingsInput,
   UpdatePlaceInput,
   UpdateVisitInput,
   Visit,
 } from "./types";
 import {
+  deriveChapterFromArea,
+  sanitizeBookSettings,
   sanitizeCreatePlace,
   sanitizeCreateVisit,
   sanitizeUpdatePlace,
   sanitizeUpdateVisit,
 } from "./validation";
 
-const LEGACY_KEYS = ["coffestalks_places_v2", "coffestalks_places_v1"];
-const STORAGE_KEY = "coffestalks_places_v3";
+const LEGACY_KEYS = [
+  "coffestalks_places_v3",
+  "coffestalks_places_v2",
+  "coffestalks_places_v1",
+];
+const STORAGE_KEY = "coffestalks_places_v4";
+const BOOK_SETTINGS_KEY = "coffestalks_book_settings_v4";
 
 export interface CoffeStalksStore {
+  getBookSettings(): Promise<BookSettings>;
+  updateBookSettings(input: UpdateBookSettingsInput): Promise<BookSettings>;
   listPlacesWithVisits(): Promise<PlaceWithVisits[]>;
   getStats(): Promise<PassportStats>;
   createPlace(input: CreatePlaceInput): Promise<Place>;
@@ -31,6 +43,8 @@ export interface CoffeStalksStore {
   createVisit(input: CreateVisitInput): Promise<Visit>;
   updateVisit(id: string, input: UpdateVisitInput): Promise<Visit | null>;
   deleteVisit(id: string): Promise<boolean>;
+  exportBackup(): Promise<AlbumBackupData>;
+  importBackup(backup: AlbumBackupData): Promise<{ placesImported: number }>;
 }
 
 function generateLocalId(prefix: string): string {
@@ -47,6 +61,9 @@ function normalizeVisit(v: Visit): Visit {
     flavorNotes: Array.isArray(v.flavorNotes) ? v.flavorNotes : [],
     priceIdr: typeof v.priceIdr === "number" ? v.priceIdr : null,
     tags: Array.isArray(v.tags) ? v.tags : [],
+    bestFor: Array.isArray(v.bestFor) ? v.bestFor : [],
+    returnVerdict: v.returnVerdict ?? null,
+    nextOrderNote: v.nextOrderNote ?? null,
   };
 }
 
@@ -72,6 +89,7 @@ function recomputePlaceAggregates(place: PlaceWithVisits): PlaceWithVisits {
 
   return {
     ...place,
+    chapter: place.chapter ?? deriveChapterFromArea(place.area),
     visits,
     visitCount: visits.length,
     latestVisit: visits[0] ?? null,
@@ -82,6 +100,51 @@ function recomputePlaceAggregates(place: PlaceWithVisits): PlaceWithVisits {
 }
 
 class BrowserLocalStore implements CoffeStalksStore {
+  private loadSettings(): BookSettings {
+    if (typeof window === "undefined") return { ...DEFAULT_BOOK_SETTINGS };
+    try {
+      const raw = window.localStorage.getItem(BOOK_SETTINGS_KEY);
+      if (!raw) return { ...DEFAULT_BOOK_SETTINGS };
+      const parsed = JSON.parse(raw) as Partial<BookSettings>;
+      return {
+        ownerName: parsed.ownerName || DEFAULT_BOOK_SETTINGS.ownerName,
+        volumeTitle: parsed.volumeTitle || DEFAULT_BOOK_SETTINGS.volumeTitle,
+        coverTheme: parsed.coverTheme || DEFAULT_BOOK_SETTINGS.coverTheme,
+        emblem: parsed.emblem || DEFAULT_BOOK_SETTINGS.emblem,
+        updatedAt: parsed.updatedAt || DEFAULT_BOOK_SETTINGS.updatedAt,
+      };
+    } catch {
+      return { ...DEFAULT_BOOK_SETTINGS };
+    }
+  }
+
+  private saveSettings(settings: BookSettings): void {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(BOOK_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  async getBookSettings(): Promise<BookSettings> {
+    return this.loadSettings();
+  }
+
+  async updateBookSettings(input: UpdateBookSettingsInput): Promise<BookSettings> {
+    const current = this.loadSettings();
+    const clean = sanitizeBookSettings(input);
+    const next: BookSettings = {
+      ownerName: clean.ownerName ?? current.ownerName,
+      volumeTitle: clean.volumeTitle ?? current.volumeTitle,
+      coverTheme: clean.coverTheme ?? current.coverTheme,
+      emblem: clean.emblem ?? current.emblem,
+      updatedAt: new Date().toISOString(),
+    };
+    this.saveSettings(next);
+    return next;
+  }
+
   private loadAll(): PlaceWithVisits[] {
     if (typeof window === "undefined") return SNAPSHOT_PLACES;
     try {
@@ -138,6 +201,7 @@ class BrowserLocalStore implements CoffeStalksStore {
       id,
       name: clean.name,
       area: clean.area,
+      chapter: clean.chapter,
       latitude: clean.latitude,
       longitude: clean.longitude,
       status: clean.status,
@@ -167,10 +231,15 @@ class BrowserLocalStore implements CoffeStalksStore {
     const existing = all[idx];
     if (!existing) return null;
 
+    const nextArea = clean.area ?? existing.area;
     const updated: PlaceWithVisits = recomputePlaceAggregates({
       ...existing,
       name: clean.name ?? existing.name,
-      area: clean.area ?? existing.area,
+      area: nextArea,
+      chapter:
+        input.chapter !== undefined
+          ? (clean.chapter ?? deriveChapterFromArea(nextArea))
+          : existing.chapter,
       latitude: clean.latitude ?? existing.latitude,
       longitude: clean.longitude ?? existing.longitude,
       status: clean.status ?? existing.status,
@@ -217,6 +286,9 @@ class BrowserLocalStore implements CoffeStalksStore {
       placeRating: clean.placeRating,
       notes: clean.notes,
       tags: clean.tags,
+      bestFor: clean.bestFor,
+      returnVerdict: clean.returnVerdict,
+      nextOrderNote: clean.nextOrderNote,
       coffeePhotoPath: clean.coffeePhotoPath,
       interiorPhotoPath: clean.interiorPhotoPath,
       createdAt: now,
@@ -272,6 +344,15 @@ class BrowserLocalStore implements CoffeStalksStore {
         notes:
           input.notes !== undefined ? (clean.notes ?? null) : existing.notes,
         tags: clean.tags ?? existing.tags,
+        bestFor: clean.bestFor ?? existing.bestFor,
+        returnVerdict:
+          input.returnVerdict !== undefined
+            ? (clean.returnVerdict ?? null)
+            : existing.returnVerdict,
+        nextOrderNote:
+          input.nextOrderNote !== undefined
+            ? (clean.nextOrderNote ?? null)
+            : existing.nextOrderNote,
         coffeePhotoPath:
           input.coffeePhotoPath !== undefined
             ? (clean.coffeePhotoPath ?? null)
@@ -313,6 +394,38 @@ class BrowserLocalStore implements CoffeStalksStore {
     }
     return false;
   }
+
+  async exportBackup(): Promise<AlbumBackupData> {
+    return {
+      schemaVersion: 4,
+      exportedAt: new Date().toISOString(),
+      bookSettings: this.loadSettings(),
+      places: this.loadAll(),
+    };
+  }
+
+  async importBackup(backup: AlbumBackupData): Promise<{ placesImported: number }> {
+    await this.updateBookSettings({
+      ownerName: backup.bookSettings.ownerName,
+      volumeTitle: backup.bookSettings.volumeTitle,
+      coverTheme: backup.bookSettings.coverTheme,
+      emblem: backup.bookSettings.emblem,
+    });
+
+    const current = this.loadAll();
+    const existingIds = new Set(current.map((p) => p.id));
+    let imported = 0;
+
+    for (const p of backup.places) {
+      if (!existingIds.has(p.id)) {
+        current.unshift(recomputePlaceAggregates(p));
+        existingIds.add(p.id);
+        imported += 1;
+      }
+    }
+    this.saveAll(current);
+    return { placesImported: imported };
+  }
 }
 
 class TauriSqliteStore implements CoffeStalksStore {
@@ -320,6 +433,14 @@ class TauriSqliteStore implements CoffeStalksStore {
 
   constructor(repo: KopiRepository) {
     this.repo = repo;
+  }
+
+  getBookSettings(): Promise<BookSettings> {
+    return this.repo.getBookSettings();
+  }
+
+  updateBookSettings(input: UpdateBookSettingsInput): Promise<BookSettings> {
+    return this.repo.updateBookSettings(input);
   }
 
   listPlacesWithVisits(): Promise<PlaceWithVisits[]> {
@@ -360,6 +481,14 @@ class TauriSqliteStore implements CoffeStalksStore {
       await deleteStoredPhotos(res.photoPaths);
     }
     return res.deleted;
+  }
+
+  exportBackup(): Promise<AlbumBackupData> {
+    return this.repo.exportBackup();
+  }
+
+  importBackup(backup: AlbumBackupData): Promise<{ placesImported: number }> {
+    return this.repo.importBackup(backup);
   }
 }
 

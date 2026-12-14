@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for Kopi Passport main window",
+  "description": "Default capability for CoffeStalks main window (Desktop & Android)",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -12,6 +12,15 @@
     "fs:default",
     "fs:allow-app-read-recursive",
     "fs:allow-app-write-recursive",
-    "geolocation:default"
+    "geolocation:default",
+    "opener:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://www.google.com/maps/*" },
+        { "url": "https://maps.google.com/*" },
+        { "url": "geo:*" }
+      ]
+    }
   ]
 }

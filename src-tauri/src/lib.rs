@@ -1,6 +1,8 @@
+mod commands;
+
 use tauri_plugin_sql::{Migration, MigrationKind};
 
-fn sqlite_migrations() -> Vec<Migration> {
+pub fn sqlite_migrations() -> Vec<Migration> {
     vec![
         Migration {
             version: 1,
@@ -57,6 +59,29 @@ fn sqlite_migrations() -> Vec<Migration> {
             "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "add_book_album_settings_chapters_and_verdict_fields",
+            sql: r#"
+                ALTER TABLE places ADD COLUMN chapter TEXT;
+                ALTER TABLE visits ADD COLUMN best_for_json TEXT NOT NULL DEFAULT '[]';
+                ALTER TABLE visits ADD COLUMN return_verdict TEXT CHECK (return_verdict IN ('must-return', 'occasional', 'once-enough'));
+                ALTER TABLE visits ADD COLUMN next_order_note TEXT;
+
+                CREATE TABLE IF NOT EXISTS book_settings (
+                  id INTEGER PRIMARY KEY CHECK (id = 1),
+                  owner_name TEXT NOT NULL DEFAULT 'Penjelajah Kopi',
+                  volume_title TEXT NOT NULL DEFAULT 'Vol. 01 — Jejak Kopi 2026',
+                  cover_theme TEXT NOT NULL DEFAULT 'forest-cloth',
+                  emblem TEXT NOT NULL DEFAULT 'coffee-seal',
+                  updated_at TEXT NOT NULL
+                );
+
+                INSERT OR IGNORE INTO book_settings (id, owner_name, volume_title, cover_theme, emblem, updated_at)
+                VALUES (1, 'Penjelajah Kopi', 'Vol. 01 — Jejak Kopi 2026', 'forest-cloth', 'coffee-seal', '2026-12-14T00:00:00.000Z');
+            "#,
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -70,6 +95,29 @@ pub fn run() {
         )
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_geolocation::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_album_storage_stats,
+            commands::save_png_artifact,
+            commands::write_album_backup,
+            commands::validate_album_backup,
+            commands::open_maps_location,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running CoffeStalks");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_migrations_are_strictly_ordered() {
+        let migrations = sqlite_migrations();
+        assert_eq!(migrations.len(), 4);
+        for (idx, m) in migrations.iter().enumerate() {
+            assert_eq!(m.version, (idx + 1) as i64);
+            assert!(!m.sql.trim().is_empty());
+        }
+    }
 }

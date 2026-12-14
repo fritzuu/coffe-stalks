@@ -1,71 +1,36 @@
-# PLAN.md — CoffeStalks (MVP v1)
+# PLAN.md — CoffeStalks Book Album v2 (Rust Android + Anti-AI-Slop)
 
-Dokumen rencana kerja atomik. Setiap fase hanya dianggap selesai jika seluruh *Acceptance Criteria (AC)* terpenuhi dan lolos verifikasi deterministik.
-
----
-
-## Fase 1 — Inisialisasi Tauri v2 + Android Toolchain & Fondasi Data *(DONE)*
-
-### T1.1 — Verifikasi Environment & Scaffold Proyek *(DONE)*
-- Cek `rustc`, `cargo`, `node`, `npm`, Android SDK/NDK, dan target Rust Android.
-- Init proyek Tauri v2 + React + TypeScript (strict) + Vite + Tailwind CSS v4.
-- **AC:** `npm run build`, `npm run typecheck`, dan `cargo check` di `src-tauri/` lulus tanpa error.
-
-### T1.2 — Plugin Tauri & Layer Database SQLite *(DONE)*
-- Pasang `tauri-plugin-sql`, `tauri-plugin-fs`, `tauri-plugin-geolocation` beserta capabilities.
-- Implementasi migrasi tabel `places` & `visits` + repository CRUD bertipe ketat dengan validasi input.
-- **AC:** Unit test (Vitest) validasi & CRUD lulus 100%.
-
-### T1.3 — Pipeline Kompresi & Penyimpanan Foto Lokal *(DONE)*
-- Kompresi gambar di frontend (Canvas API → JPEG, maks lebar 1280px, `<300KB`) dan simpan via `tauri-plugin-fs`.
-- **AC:** Unit test kompresi & sanitasi path lulus 100%.
+## Fase 1–4 Sebelumnya *(DONE)*
+Fondasi Tauri v2, SQLite v1–v3, kompresi foto lokal, MapLibre + OpenFreeMap, Dual Rating, dan Collector Card PNG sudah selesai dan terverifikasi.
 
 ---
 
-## Fase 2 — Design System, Aset Vector & Design Snapshot Gate *(DONE)*
+## Transformasi Book Album Semi-Paspor (Rust + Frontend)
 
-### T2.1 — Design Snapshot Gate & Audit Visual *(DONE)*
-- Implementasi shell mobile-first, grid stempel, dan Detail Memori + audit visual Playwright Desktop (`1440x900`) & Mobile (`390x844`).
-- **AC:** 0 horizontal overflow, 0 clipping, 0 console error.
+### B1 — Rust Android Backend & SQLite v4
+- Tambah `tauri-plugin-opener` + capabilities `geo:*` & Google Maps.
+- Tambah SQLite Migration v4 di `src-tauri/src/lib.rs`: tabel `book_settings` + kolom `places.chapter`, `visits.best_for_json`, `visits.return_verdict`, `visits.next_order_note`.
+- Tambah `src-tauri/src/commands.rs` dengan 5 command native:
+  1. `get_album_storage_stats` (audit ruang foto/export/backup lokal di Android)
+  2. `save_png_artifact` (validasi header PNG + sanitasi nama file + tulis ke `app_data_dir/exports`)
+  3. `write_album_backup` (validasi + tulis atomik `.json` ke `app_data_dir/backups`)
+  4. `validate_album_backup` (validasi skema & koordinat/rating ketat di sisi Rust)
+  5. `open_maps_location` (luncurkan `geo:` native Android / Google Maps URL)
+- Tambah Rust unit tests (`cargo test`) untuk semua helper Rust.
+- **AC:** `cargo test` & `cargo check` lulus 100%.
 
-### T2.2 — CoffeStalks Brand System & Custom SVG Vector Pack *(DONE)*
-- Perbarui `docs/PRD.md`, `docs/DESIGN.md`, `docs/PLAN.md` dengan identitas **CoffeStalks** (*Roastery Forest + Milk Cream*, Dual Rating Kopi & Tempat, Interactive Shareable Collector Card).
-- Buat seluruh aset vector asli di `src/assets/vectors/` (`logo-mark.svg`, `logo-wordmark.svg`, 3 stempel SVG, 2 pin peta SVG, dan `watermark-pattern.svg`) + update design tokens & animasi di `src/index.css`.
-- **AC:** Seluruh aset SVG valid, token CSS terpasang, `npm test`, `npm run typecheck`, dan `npm run build` lulus.
+### B2 — Migrasi Icon (`@phosphor-icons/react`) & Data Layer TS v4
+- Hapus `lucide-react`, pasang `@phosphor-icons/react` (gaya `duotone` / `regular`).
+- Perbarui `src/db/` (`types.ts`, `schema.ts`, `validation.ts`, `repository.ts`, `localStore.ts`, `repository.test.ts`, `mockData.ts`) untuk mendukung `book_settings`, `chapter`, `bestFor`, `returnVerdict`, `nextOrderNote`, serta backup/restore JSON.
+- Tambah `src/lib/native.ts` sebagai bridge command Rust + haptic feedback.
+- **AC:** `npm test` & `npm run typecheck` lulus 100%.
 
----
+### B3 — Anti-AI-Slop Book Album Engine (Framer Motion 3D)
+- Bangun `BookCover` (sampul 3D + 4 tema kain/kulit + edit nama/volume), `TableOfContents` (daftar isi cetak ber-leader dots + Bab + search editorial), `AlbumSpreadPage` (page-flip 3D swipe + photo corners + polaroid tuck + Google Maps + Verdict/Next Order), `StampSheetPage` (+ export Poster PNG), dan `ColophonDnaPage` (Coffee DNA + Rust storage stats + Backup/Restore JSON).
+- Ganti floating glass dock dengan `BottomNav` *Paper Index Bar* (0 frosted glass).
+- Upgrade `CaptureView` (tambah Bab, Cocok Buat, Verdict, Next Order) & sambungkan `MapBookmarkView` Photo-Pin agar langsung melompat ke halaman buku kedai tersebut.
+- **AC:** `visual-audit.mjs` lulus 0 overflow/clipping/console error; `slop-audit.mjs` menunjukkan penurunan drastis pill, 0 glassmorphism di buku, 0 nested cards.
 
-## Fase 3 — Peta Gratis (MapLibre + OpenFreeMap) & 2 Mode Lokasi *(DONE)*
-
-### T3.1 — Layar Peta Bookmark Interaktif *(DONE)*
-- Integrasi MapLibre GL JS + OpenFreeMap, pin *Visited* vs *Wishlist*, filter cepat, *bottom sheet* preview, dan mode cadangan offline/non-WebGL.
-- **AC:** Peta merender mulus, filter akurat, audit visual 0 overflow/error.
-
-### T3.2 — Location Picker (Auto-Detect & Manual Pinpoint) *(DONE)*
-- Auto-Detect GPS + Nominatim reverse geocoding (dengan fallback manual saat offline/ditolak) & Manual Pinpoint *center crosshair* + Photon search.
-- **AC:** Kedua mode menghasilkan koordinat valid & area; unit test geocoding lulus.
-
----
-
-## Fase 4 — CoffeStalks End-to-End: Dashboard, Form Dual Rating, SQLite & Shareable Card
-
-### T4.1 — Upgrade Skema Dual Rating, SQLite Live Store & Dashboard Interaktif
-- Tambah migrasi v2 untuk kolom `coffee_rating` dan `place_rating` di tabel `visits` + update `KopiRepository` & unit test.
-- Sambungkan aplikasi ke persistence layer nyata (SQLite di Tauri runtime + `localStorage` fallback saat preview browser) menggantikan data dummy.
-- Upgrade halaman **Dashboard** sesuai `docs/DESIGN.md`: Hero Card *Roastery Forest* (`#1E3F32`) + *milestone progress*, strip *Recent Memories*, filter (*Semua / Visited / Wishlist / Favorit*), dan grid stempel beridentitas `CoffeStalks`.
-- **AC:** Unit test Dual Rating & repository lulus; data bertahan lintas reload; audit visual 0 overflow/error.
-
-### T4.2 — Form Cap Coffee Shop End-to-End, Detail Memori (Edit/Hapus/Re-Visit) & Shareable Collector Card
-- Lengkapi `CaptureView` dengan 2 slot upload & kompresi foto (Kopi & Interior), input menu, **Dual Rating (Kopi & Tempat)**, Vibe Tags, catatan, dan tombol **"Stempel ke Paspor"** + animasi `stamp-thud`.
-- Lengkapi `PlaceDetailView` dengan tambah *re-visit*, ubah *Wishlist → Visited*, edit data, dan hapus beserta pembersihan file foto lokal.
-- Bangun **CoffeStalks Collector Card** interaktif (rasio `9:16` / `4:5`, 3 tema *Milk Cream / Forest Editorial / Warm Kraft*, efek *3D tilt + paper sheen*, dan export PNG beridentitas `CoffeStalks`).
-- **AC:** Simpan, edit, hapus, dan export PNG Collector Card berjalan mulus tanpa error; seluruh test & audit visual `1440x900` + `390x844` lulus.
-
----
-
-## Fase 5 — QA Menyeluruh & Build Android Debug APK
-
-### T5.1 — Verifikasi Final & Build APK
-- Jalankan `npm test`, `npm run typecheck`, `npm run build`, `cargo check`, dan `node scripts/visual-audit.mjs`.
-- Inisialisasi & build Android debug (`npx tauri android init` & `npx tauri android build --debug`) dengan nama aplikasi **CoffeStalks**.
-- **AC:** Seluruh check lulus dan file `.apk` debug berhasil terbangun siap dipasang di HP Android.
+### B4 — Build Android Debug APK (Fase 5)
+- Jalankan `npx tauri android init` dan `npx tauri android build --debug`.
+- **AC:** File `.apk` debug CoffeStalks terbangun rapi dan siap dipasang di perangkat Android.

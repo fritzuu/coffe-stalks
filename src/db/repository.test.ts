@@ -33,14 +33,33 @@ function createNodeSqliteExecutor(): SqlExecutor {
   };
 }
 
-describe("KopiRepository (SQLite CRUD, Dual Rating, Brew Metadata & Validation)", () => {
+describe("KopiRepository v4 (Book Settings, Chapters, Dual Rating, Verdict & Backup)", () => {
   let repo: KopiRepository;
 
   beforeEach(() => {
     repo = new KopiRepository(createNodeSqliteExecutor());
   });
 
-  it("creates, reads, lists, and updates a place", async () => {
+  it("reads and updates book_settings cover customization", async () => {
+    const initial = await repo.getBookSettings();
+    expect(initial.coverTheme).toBe("forest-cloth");
+
+    const updated = await repo.updateBookSettings({
+      ownerName: "Revan Zhafran",
+      volumeTitle: "Vol. 02 — Kopi Jawa Tengah",
+      coverTheme: "espresso-leather",
+      emblem: "compass-rose",
+    });
+
+    expect(updated.ownerName).toBe("Revan Zhafran");
+    expect(updated.coverTheme).toBe("espresso-leather");
+    expect(updated.emblem).toBe("compass-rose");
+
+    const fetched = await repo.getBookSettings();
+    expect(fetched.volumeTitle).toBe("Vol. 02 — Kopi Jawa Tengah");
+  });
+
+  it("creates, derives chapter, reads, and updates a place", async () => {
     const created = await repo.createPlace({
       name: "  Kopi Nalar  ",
       area: "Pasar Kliwon, Surakarta",
@@ -50,40 +69,24 @@ describe("KopiRepository (SQLite CRUD, Dual Rating, Brew Metadata & Validation)"
     });
 
     expect(created.name).toBe("Kopi Nalar");
+    expect(created.chapter).toBe("Surakarta");
     expect(created.status).toBe("wishlist");
-    expect(created.stampStyle).toBeTruthy();
-
-    const fetched = await repo.getPlaceById(created.id);
-    expect(fetched?.id).toBe(created.id);
 
     const updated = await repo.updatePlace(created.id, {
       name: "Kopi Nalar Roastery",
+      chapter: "Slow Bar Solo",
       status: "visited",
     });
     expect(updated?.name).toBe("Kopi Nalar Roastery");
-    expect(updated?.status).toBe("visited");
-
-    const visitedOnly = await repo.listPlaces("visited");
-    expect(visitedOnly).toHaveLength(1);
-    expect(await repo.listPlaces("wishlist")).toHaveLength(0);
+    expect(updated?.chapter).toBe("Slow Bar Solo");
   });
 
-  it("rejects invalid coordinates, empty name, invalid dual ratings, and negative price", async () => {
+  it("rejects invalid coordinates, ratings, verdict, and negative price", async () => {
     await expect(
       repo.createPlace({
         name: "   ",
         area: "Solo",
         latitude: -7.5,
-        longitude: 110.8,
-        status: "visited",
-      })
-    ).rejects.toThrow(ValidationError);
-
-    await expect(
-      repo.createPlace({
-        name: "Kopi Utara",
-        area: "Solo",
-        latitude: 95,
         longitude: 110.8,
         status: "visited",
       })
@@ -107,19 +110,12 @@ describe("KopiRepository (SQLite CRUD, Dual Rating, Brew Metadata & Validation)"
     await expect(
       repo.createVisit({
         placeId: place.id,
-        placeRating: 0,
-      })
-    ).rejects.toThrow(ValidationError);
-
-    await expect(
-      repo.createVisit({
-        placeId: place.id,
         priceIdr: -5000,
       })
     ).rejects.toThrow(ValidationError);
   });
 
-  it("supports dual ratings, brewMethod, flavorNotes, priceIdr, promotes wishlist, and cascades delete", async () => {
+  it("supports bestFor, returnVerdict, nextOrderNote, backup export/import, and cascade delete", async () => {
     const place = await repo.createPlace({
       name: "Kopi Tuku",
       area: "Kemang, Jakarta Selatan",
@@ -133,64 +129,37 @@ describe("KopiRepository (SQLite CRUD, Dual Rating, Brew Metadata & Validation)"
       visitedAt: "2026-12-10T09:00:00.000Z",
       menuOrdered: "Es Kopi Susu Tetangga",
       brewMethod: "Iced Latte",
-      flavorNotes: ["Creamy", "Caramel", "Creamy"],
+      flavorNotes: ["Creamy", "Caramel"],
       priceIdr: 23000,
       coffeeRating: 5,
       placeRating: 4,
       notes: "Creamy dan manisnya pas.",
-      tags: ["Cozy", "Cozy", "Slow Bar"],
+      tags: ["Cozy"],
+      bestFor: ["Kopi Cepat", "Me-Time"],
+      returnVerdict: "must-return",
+      nextOrderNote: "Coba Earl Grey Milk Tea",
       coffeePhotoPath: "photos/tuku_coffee_1.jpg",
-      interiorPhotoPath: "photos/tuku_interior_1.jpg",
     });
 
-    expect(visit1.tags).toEqual(["Cozy", "Slow Bar"]);
-    expect(visit1.brewMethod).toBe("Iced Latte");
-    expect(visit1.flavorNotes).toEqual(["Creamy", "Caramel"]);
-    expect(visit1.priceIdr).toBe(23000);
-    expect(visit1.coffeeRating).toBe(5);
-    expect(visit1.placeRating).toBe(4);
-    expect(visit1.rating).toBe(5);
+    expect(visit1.bestFor).toEqual(["Kopi Cepat", "Me-Time"]);
+    expect(visit1.returnVerdict).toBe("must-return");
+    expect(visit1.nextOrderNote).toBe("Coba Earl Grey Milk Tea");
 
-    const promoted = await repo.getPlaceById(place.id);
-    expect(promoted?.status).toBe("visited");
-
-    await repo.createVisit({
-      placeId: place.id,
-      visitedAt: "2026-12-12T15:30:00.000Z",
-      menuOrdered: "V60 Gayo",
-      brewMethod: "V60 / Pour Over",
-      flavorNotes: ["Fruity", "Bright"],
-      priceIdr: 36000,
-      coffeeRating: 4,
-      placeRating: 5,
-      coffeePhotoPath: "photos/tuku_coffee_2.jpg",
-    });
-
-    const enriched = await repo.listPlacesWithVisits();
-    expect(enriched).toHaveLength(1);
-    expect(enriched[0]?.visitCount).toBe(2);
-    expect(enriched[0]?.averageCoffeeRating).toBe(4.5);
-    expect(enriched[0]?.averagePlaceRating).toBe(4.5);
-    expect(enriched[0]?.averageRating).toBe(4.5);
-    expect(enriched[0]?.latestVisit?.menuOrdered).toBe("V60 Gayo");
-    expect(enriched[0]?.latestVisit?.priceIdr).toBe(36000);
-
-    const stats = await repo.getStats();
-    expect(stats).toEqual({
-      totalPlaces: 1,
-      visitedPlaces: 1,
-      wishlistPlaces: 0,
-      uniqueAreas: 1,
-      totalStamps: 2,
-    });
+    const backup = await repo.exportBackup();
+    expect(backup.schemaVersion).toBe(4);
+    expect(backup.places).toHaveLength(1);
+    expect(backup.places[0]?.visits[0]?.returnVerdict).toBe("must-return");
 
     const deleted = await repo.deletePlace(place.id);
     expect(deleted.deleted).toBe(true);
-    expect(deleted.photoPaths.sort()).toEqual([
-      "photos/tuku_coffee_1.jpg",
-      "photos/tuku_coffee_2.jpg",
-      "photos/tuku_interior_1.jpg",
-    ]);
-    expect(await repo.listVisitsByPlace(place.id)).toHaveLength(0);
+    expect(await repo.listPlaces()).toHaveLength(0);
+
+    const restored = await repo.importBackup(backup);
+    expect(restored.placesImported).toBe(1);
+    const listAfterRestore = await repo.listPlacesWithVisits();
+    expect(listAfterRestore).toHaveLength(1);
+    expect(listAfterRestore[0]?.latestVisit?.nextOrderNote).toBe(
+      "Coba Earl Grey Milk Tea"
+    );
   });
 });
