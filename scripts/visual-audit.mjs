@@ -33,6 +33,7 @@ async function inspectPage(page, label) {
     const elements = Array.from(
       document.querySelectorAll("h1, h2, h3, button, nav a, nav button")
     );
+
     const isInsideHorizontalScroller = (node) => {
       let cur = node.parentElement;
       while (cur && cur !== document.body) {
@@ -113,47 +114,56 @@ async function run() {
       });
 
       await page.goto(URL, { waitUntil: "networkidle" });
-      const passportAudit = await inspectPage(page, `${vp.name}:passport`);
-      reports.push(passportAudit);
+      await page.waitForTimeout(350);
+      reports.push(await inspectPage(page, `${vp.name}:passport`));
 
-      const firstStamp = page.locator("button[aria-label^='Buka detail']").first();
-      if ((await firstStamp.count()) > 0) {
-        await firstStamp.click();
-        await page.waitForTimeout(150);
-        const detailAudit = await inspectPage(page, `${vp.name}:detail`);
-        reports.push(detailAudit);
+      // Detail + Share Card Studio
+      const firstPlace = page.locator("button[aria-label^='Buka detail']").first();
+      if ((await firstPlace.count()) > 0) {
+        await firstPlace.click();
+        await page.waitForTimeout(400);
+        reports.push(await inspectPage(page, `${vp.name}:detail`));
 
         const shareBtn = page.getByRole("button", { name: "Kartu Share" });
         if ((await shareBtn.count()) > 0) {
           await shareBtn.click();
-          await page.waitForTimeout(200);
-          const shareAudit = await inspectPage(page, `${vp.name}:share-card`);
-          reports.push(shareAudit);
-          const closeShareBtn = page.getByRole("button", { name: "Tutup Collector Card" });
+          await page.waitForTimeout(350);
+          reports.push(await inspectPage(page, `${vp.name}:share-card`));
+          const closeShareBtn = page.getByRole("button", {
+            name: "Tutup Collector Card",
+          });
           if ((await closeShareBtn.count()) > 0) {
             await closeShareBtn.click();
-            await page.waitForTimeout(100);
+            await page.waitForTimeout(250);
           }
         }
 
-        const backBtn = page.getByRole("button", { name: "Paspor", exact: true });
+        const backBtn = page.getByRole("button", { name: "Paspor", exact: true }).first();
         if ((await backBtn.count()) > 0) {
           await backBtn.click();
-          await page.waitForTimeout(100);
+          await page.waitForTimeout(300);
         }
       }
 
-      const mapTab = page.getByRole("button", { name: "Peta", exact: true });
-      await mapTab.click();
+      // Gallery tab
+      await page.getByRole("button", { name: "Galeri", exact: true }).click();
       await page.waitForTimeout(400);
-      const mapAudit = await inspectPage(page, `${vp.name}:map`);
-      reports.push(mapAudit);
+      reports.push(await inspectPage(page, `${vp.name}:gallery`));
 
-      const capTab = page.getByRole("button", { name: "Cap", exact: true });
-      await capTab.click();
+      // Map tab
+      await page.getByRole("button", { name: "Peta", exact: true }).click();
+      await page.waitForTimeout(450);
+      reports.push(await inspectPage(page, `${vp.name}:map`));
+
+      // Insights / Coffee DNA tab
+      await page.getByRole("button", { name: "DNA", exact: true }).click();
       await page.waitForTimeout(400);
-      const capAudit = await inspectPage(page, `${vp.name}:capture`);
-      reports.push(capAudit);
+      reports.push(await inspectPage(page, `${vp.name}:insights`));
+
+      // Capture tab
+      await page.getByRole("button", { name: "Cap", exact: true }).click();
+      await page.waitForTimeout(400);
+      reports.push(await inspectPage(page, `${vp.name}:capture`));
 
       for (const r of reports.filter((x) => x.label.startsWith(vp.name))) {
         if (r.horizontalOverflow > 0) {

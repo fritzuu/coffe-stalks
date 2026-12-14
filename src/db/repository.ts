@@ -36,6 +36,9 @@ interface VisitRow {
   place_id: string;
   visited_at: string;
   menu_ordered: string | null;
+  brew_method: string | null;
+  flavor_notes_json: string | null;
+  price_idr: number | null;
   rating: number | null;
   coffee_rating: number | null;
   place_rating: number | null;
@@ -45,6 +48,8 @@ interface VisitRow {
   interior_photo_path: string | null;
   created_at: string;
 }
+
+const VISIT_SELECT_COLS = `id, place_id, visited_at, menu_ordered, brew_method, flavor_notes_json, price_idr, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at`;
 
 function generateId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -67,7 +72,8 @@ function mapPlaceRow(row: PlaceRow): Place {
   };
 }
 
-function parseTagsJson(raw: string): string[] {
+function parseStringArrayJson(raw: string | null | undefined): string[] {
+  if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed)) {
@@ -89,11 +95,14 @@ function mapVisitRow(row: VisitRow): Visit {
     placeId: row.place_id,
     visitedAt: row.visited_at,
     menuOrdered: row.menu_ordered,
+    brewMethod: row.brew_method ?? null,
+    flavorNotes: parseStringArrayJson(row.flavor_notes_json),
+    priceIdr: row.price_idr ?? null,
     rating,
     coffeeRating,
     placeRating,
     notes: row.notes,
-    tags: parseTagsJson(row.tags_json),
+    tags: parseStringArrayJson(row.tags_json),
     coffeePhotoPath: row.coffee_photo_path,
     interiorPhotoPath: row.interior_photo_path,
     createdAt: row.created_at,
@@ -219,13 +228,16 @@ export class KopiRepository {
     const now = new Date().toISOString();
 
     await this.sql.execute(
-      `INSERT INTO visits (id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      `INSERT INTO visits (id, place_id, visited_at, menu_ordered, brew_method, flavor_notes_json, price_idr, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         id,
         clean.placeId,
         clean.visitedAt,
         clean.menuOrdered,
+        clean.brewMethod,
+        JSON.stringify(clean.flavorNotes),
+        clean.priceIdr,
         clean.rating,
         clean.coffeeRating,
         clean.placeRating,
@@ -255,8 +267,7 @@ export class KopiRepository {
 
   async getVisitById(id: string): Promise<Visit | null> {
     const rows = await this.sql.select<VisitRow>(
-      `SELECT id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
-       FROM visits WHERE id = $1`,
+      `SELECT ${VISIT_SELECT_COLS} FROM visits WHERE id = $1`,
       [id]
     );
     const row = rows[0];
@@ -265,8 +276,7 @@ export class KopiRepository {
 
   async listVisitsByPlace(placeId: string): Promise<Visit[]> {
     const rows = await this.sql.select<VisitRow>(
-      `SELECT id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
-       FROM visits WHERE place_id = $1 ORDER BY visited_at DESC`,
+      `SELECT ${VISIT_SELECT_COLS} FROM visits WHERE place_id = $1 ORDER BY visited_at DESC`,
       [placeId]
     );
     return rows.map(mapVisitRow);
@@ -280,6 +290,11 @@ export class KopiRepository {
     const nextVisitedAt = clean.visitedAt ?? existing.visitedAt;
     const nextMenu =
       input.menuOrdered !== undefined ? (clean.menuOrdered ?? null) : existing.menuOrdered;
+    const nextBrewMethod =
+      input.brewMethod !== undefined ? (clean.brewMethod ?? null) : existing.brewMethod;
+    const nextFlavorNotes = clean.flavorNotes ?? existing.flavorNotes;
+    const nextPriceIdr =
+      input.priceIdr !== undefined ? (clean.priceIdr ?? null) : existing.priceIdr;
     const nextCoffeeRating =
       input.coffeeRating !== undefined
         ? (clean.coffeeRating ?? null)
@@ -306,11 +321,14 @@ export class KopiRepository {
 
     await this.sql.execute(
       `UPDATE visits
-       SET visited_at = $1, menu_ordered = $2, rating = $3, coffee_rating = $4, place_rating = $5, notes = $6, tags_json = $7, coffee_photo_path = $8, interior_photo_path = $9
-       WHERE id = $10`,
+       SET visited_at = $1, menu_ordered = $2, brew_method = $3, flavor_notes_json = $4, price_idr = $5, rating = $6, coffee_rating = $7, place_rating = $8, notes = $9, tags_json = $10, coffee_photo_path = $11, interior_photo_path = $12
+       WHERE id = $13`,
       [
         nextVisitedAt,
         nextMenu,
+        nextBrewMethod,
+        JSON.stringify(nextFlavorNotes),
+        nextPriceIdr,
         nextRating,
         nextCoffeeRating,
         nextPlaceRating,
@@ -343,8 +361,7 @@ export class KopiRepository {
   async listPlacesWithVisits(status?: PlaceStatus): Promise<PlaceWithVisits[]> {
     const places = await this.listPlaces(status);
     const visitsRows = await this.sql.select<VisitRow>(
-      `SELECT id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
-       FROM visits ORDER BY visited_at DESC`
+      `SELECT ${VISIT_SELECT_COLS} FROM visits ORDER BY visited_at DESC`
     );
 
     const visitsByPlace = new Map<string, Visit[]>();
@@ -359,8 +376,6 @@ export class KopiRepository {
       const visits = visitsByPlace.get(place.id) ?? [];
       const averageCoffeeRating = averageOf(visits.map((v) => v.coffeeRating));
       const averagePlaceRating = averageOf(visits.map((v) => v.placeRating));
-
-      // Compute overall average from dual ratings when available, else fallback to rating
       const perVisitOverall = visits.map((v) => {
         if (v.coffeeRating !== null && v.placeRating !== null) {
           return (v.coffeeRating + v.placeRating) / 2;

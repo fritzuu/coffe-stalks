@@ -47,6 +47,16 @@ fn sqlite_migrations() -> Vec<Migration> {
             "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "add_brew_method_flavor_notes_and_price",
+            sql: r#"
+                ALTER TABLE visits ADD COLUMN brew_method TEXT;
+                ALTER TABLE visits ADD COLUMN flavor_notes_json TEXT NOT NULL DEFAULT '[]';
+                ALTER TABLE visits ADD COLUMN price_idr INTEGER CHECK (price_idr >= 0);
+            "#,
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

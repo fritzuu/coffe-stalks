@@ -74,10 +74,7 @@ export function validateStatus(status: string): PlaceStatus {
 
 export function validateStampStyle(style: string): StampStyle {
   if (!VALID_STAMP_STYLES.includes(style as StampStyle)) {
-    throw new ValidationError(
-      "stampStyle",
-      "Gaya stempel tidak dikenali."
-    );
+    throw new ValidationError("stampStyle", "Gaya stempel tidak dikenali.");
   }
   return style as StampStyle;
 }
@@ -96,6 +93,19 @@ export function validateRating(
     );
   }
   return rating;
+}
+
+export function validatePriceIdr(
+  priceIdr: number | null | undefined
+): number | null {
+  if (priceIdr === null || priceIdr === undefined) return null;
+  if (!Number.isFinite(priceIdr) || priceIdr < 0 || priceIdr > 10_000_000) {
+    throw new ValidationError(
+      "priceIdr",
+      "Harga harus antara Rp 0 hingga Rp 10.000.000."
+    );
+  }
+  return Math.round(priceIdr);
 }
 
 export function deriveOverallRating(
@@ -198,6 +208,9 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
   placeId: string;
   visitedAt: string;
   menuOrdered: string | null;
+  brewMethod: string | null;
+  flavorNotes: string[];
+  priceIdr: number | null;
   rating: number | null;
   coffeeRating: number | null;
   placeRating: number | null;
@@ -211,6 +224,9 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
     ? validateIsoDate(input.visitedAt, "visitedAt")
     : new Date().toISOString();
   const menuOrdered = validateOptionalText(input.menuOrdered, "menuOrdered", 120);
+  const brewMethod = validateOptionalText(input.brewMethod, "brewMethod", 60);
+  const flavorNotes = validateTags(input.flavorNotes);
+  const priceIdr = validatePriceIdr(input.priceIdr);
   const coffeeRating = validateRating(input.coffeeRating, "coffeeRating");
   const placeRating = validateRating(input.placeRating, "placeRating");
   const explicitRating = validateRating(input.rating, "rating");
@@ -232,6 +248,9 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
     placeId,
     visitedAt,
     menuOrdered,
+    brewMethod,
+    flavorNotes,
+    priceIdr,
     rating,
     coffeeRating,
     placeRating,
@@ -249,6 +268,15 @@ export function sanitizeUpdateVisit(input: UpdateVisitInput): UpdateVisitInput {
   }
   if (input.menuOrdered !== undefined) {
     out.menuOrdered = validateOptionalText(input.menuOrdered, "menuOrdered", 120);
+  }
+  if (input.brewMethod !== undefined) {
+    out.brewMethod = validateOptionalText(input.brewMethod, "brewMethod", 60);
+  }
+  if (input.flavorNotes !== undefined) {
+    out.flavorNotes = validateTags(input.flavorNotes);
+  }
+  if (input.priceIdr !== undefined) {
+    out.priceIdr = validatePriceIdr(input.priceIdr);
   }
   if (input.rating !== undefined) {
     out.rating = validateRating(input.rating, "rating");

@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  /* CoffeStalks Design System Tokens */
+  /* CoffeStalks Editorial Design System Tokens */
   --canvas-cream: #faf7f0;
-  --surface-parchment: #f1e9dc;
+  --surface-parchment: #f2eadc;
   --surface-elevated: #ffffff;
-  --ink-espresso: #231a15;
-  --ink-walnut: #6e5d52;
+  --ink-espresso: #1e1612;
+  --ink-walnut: #6b5a4e;
   --brand-forest: #1e3f32;
+  --brand-forest-deep: #152e24;
   --accent-terracotta: #b84a39;
   --accent-crema: #c98a3a;
-  --border-linen: #ded2c0;
+  --border-linen: #e1d5c3;
   --state-danger: #a63429;
 
   /* Backward-compatible semantic aliases */
@@ -33,11 +34,13 @@
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
       Roboto, sans-serif;
     overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
 .font-display {
   font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-variation-settings: "opsz" 48;
 }
 
 .font-editorial-italic {
@@ -46,52 +49,38 @@
 }
 
 .font-mono-meta {
-  font-family: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular,
-    Menlo, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .paper-canvas {
-  background-color: var(--canvas-cream);
-  background-image: radial-gradient(
-    rgba(110, 93, 82, 0.08) 0.75px,
-    transparent 0.75px
-  );
-  background-size: 16px 16px;
+  background-color: #f3ede0;
+  background-image:
+    radial-gradient(rgba(30, 63, 50, 0.045) 0.8px, transparent 0.8px),
+    radial-gradient(rgba(184, 74, 57, 0.03) 0.6px, transparent 0.6px);
+  background-size: 20px 20px, 32px 32px;
+  background-position: 0 0, 10px 10px;
 }
 
-@keyframes stamp-thud {
-  0% {
-    opacity: 0;
-    transform: scale(1.22) rotate(-6deg);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(0.97) rotate(0deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(-2deg);
-  }
+.editorial-shadow {
+  box-shadow:
+    0 1px 2px rgba(30, 22, 18, 0.05),
+    0 12px 32px -12px rgba(30, 22, 18, 0.14);
 }
 
-@keyframes soft-reveal {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-.animate-stamp-thud {
-  animation: stamp-thud 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.animate-soft-reveal {
-  animation: soft-reveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.perforated-edge {
+  background-image: radial-gradient(circle at 8px 0, transparent 5px, currentColor 5.5px);
+  background-size: 16px 8px;
+  background-repeat: repeat-x;
 }
 
 @media (prefers-reduced-motion: reduce) {

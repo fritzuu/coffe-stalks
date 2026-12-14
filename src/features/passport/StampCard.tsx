@@ -1,6 +1,7 @@
+import { motion } from "framer-motion";
 import { Bookmark, Star } from "lucide-react";
-import { ResolvedImage } from "../../components/ResolvedImage";
 import type { PlaceWithVisits } from "../../db/types";
+import { SPRING_STAMP, staggerItem } from "../../lib/motion";
 
 interface StampCardProps {
   place: PlaceWithVisits;
@@ -8,7 +9,7 @@ interface StampCardProps {
   onSelect: (place: PlaceWithVisits) => void;
 }
 
-const ROTATIONS = ["-rotate-2", "rotate-1", "-rotate-1", "rotate-2"];
+const ROTATIONS = [-3, 2, -2, 3];
 
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
@@ -24,21 +25,29 @@ function formatShortDate(iso: string): string {
 
 export function StampCard({ place, index, onSelect }: StampCardProps) {
   const isWishlist = place.status === "wishlist";
-  const rotation = ROTATIONS[index % ROTATIONS.length] ?? "rotate-0";
+  const angle = ROTATIONS[index % ROTATIONS.length] ?? 0;
   const stampDate = formatShortDate(place.latestVisit?.visitedAt ?? place.createdAt);
-  const accentColor = isWishlist ? "var(--accent-wishlist)" : "var(--accent-visited)";
+  const accentColor = isWishlist ? "var(--brand-forest)" : "var(--accent-terracotta)";
 
   return (
-    <button
+    <motion.button
       type="button"
+      variants={staggerItem}
+      whileHover={{ y: -3 }}
+      whileTap={{ scale: 0.96 }}
+      transition={SPRING_STAMP}
       onClick={() => onSelect(place)}
-      className="group relative flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 text-left shadow-[0_2px_0_rgba(36,26,21,0.06)] transition-transform active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-visited)] min-h-[188px]"
+      className="group relative flex min-h-[192px] flex-col justify-between rounded-[22px] border border-[var(--border-linen)] bg-[var(--surface-elevated)] p-3.5 text-left editorial-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-terracotta)]"
       aria-label={`Buka detail ${place.name}`}
     >
-      {/* Top stamp graphic */}
+      {/* Authentic Ink Stamp Graphic */}
       <div className="flex items-start justify-between gap-2">
-        <div
-          className={`relative flex h-16 w-16 shrink-0 items-center justify-center transition-transform group-hover:scale-105 ${rotation}`}
+        <motion.div
+          initial={{ rotate: angle - 6, scale: 1.08 }}
+          animate={{ rotate: angle, scale: 1 }}
+          whileHover={{ rotate: 0, scale: 1.08 }}
+          transition={SPRING_STAMP}
+          className="relative flex h-16 w-16 shrink-0 items-center justify-center"
           style={{ color: accentColor }}
         >
           {place.stampStyle === "classic-round" && (
@@ -49,8 +58,8 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 r="36"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.5"
-                strokeDasharray="4 2"
+                strokeWidth="2.4"
+                strokeDasharray="4 2.5"
               />
               <circle
                 cx="40"
@@ -58,7 +67,7 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 r="29"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.5"
+                strokeWidth="1.4"
               />
               <text
                 x="40"
@@ -75,8 +84,8 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 x="40"
                 y="50"
                 textAnchor="middle"
-                fontSize="8"
-                fontFamily="monospace"
+                fontSize="7.8"
+                fontFamily="IBM Plex Mono, monospace"
                 fill="currentColor"
               >
                 {stampDate}
@@ -94,7 +103,7 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 rx="6"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.5"
+                strokeWidth="2.4"
               />
               <rect
                 x="8"
@@ -122,8 +131,8 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 x="42"
                 y="45"
                 textAnchor="middle"
-                fontSize="8"
-                fontFamily="monospace"
+                fontSize="7.8"
+                fontFamily="IBM Plex Mono, monospace"
                 fill="currentColor"
               >
                 {stampDate}
@@ -140,7 +149,7 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 ry="28"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.4"
+                strokeWidth="2.3"
               />
               <ellipse
                 cx="44"
@@ -166,67 +175,54 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
                 x="44"
                 y="44"
                 textAnchor="middle"
-                fontSize="8"
-                fontFamily="monospace"
+                fontSize="7.8"
+                fontFamily="IBM Plex Mono, monospace"
                 fill="currentColor"
               >
                 {stampDate}
               </text>
             </svg>
           )}
-        </div>
+        </motion.div>
 
-        {/* Visit count or wishlist pill */}
         {isWishlist ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-wishlist)]/30 bg-[var(--accent-wishlist)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-wishlist)]">
-            <Bookmark className="h-3 w-3" />
-            Wishlist
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-forest)]/30 bg-[var(--brand-forest)]/8 px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-forest)]">
+            <Bookmark className="h-2.5 w-2.5" />
+            Target
           </span>
         ) : (
-          <span className="font-mono-meta rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-            {place.visitCount}x cap
+          <span className="font-mono-meta rounded-full bg-[var(--surface-parchment)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink-walnut)]">
+            {place.visitCount}x
           </span>
         )}
       </div>
 
-      {/* Optional mini photo memory strip for visited places */}
-      {!isWishlist && place.latestVisit?.coffeePhotoPath && (
-        <div className="mt-2.5 aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-          <ResolvedImage
-            path={place.latestVisit.coffeePhotoPath}
-            alt={`Foto kopi ${place.name}`}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            fallback={<div className="h-full w-full bg-[var(--bg-surface)]" />}
-          />
-        </div>
-      )}
-
       {/* Place identity */}
       <div className="mt-3">
-        <h3 className="font-display line-clamp-2 text-base font-semibold leading-snug text-[var(--ink-primary)]">
+        <h3 className="font-display line-clamp-2 text-base font-bold leading-snug text-[var(--ink-espresso)]">
           {place.name}
         </h3>
-        <p className="mt-1 line-clamp-1 text-xs text-[var(--ink-secondary)]">
+        <p className="mt-0.5 line-clamp-1 text-[11px] text-[var(--ink-walnut)]">
           {place.area}
         </p>
       </div>
 
       {/* Footer rating / metadata */}
-      <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border-hairline)] pt-2">
-        <span className="font-mono-meta text-[11px] text-[var(--ink-secondary)]">
+      <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border-linen)] pt-2">
+        <span className="font-mono-meta text-[10px] text-[var(--ink-walnut)]">
           {place.latitude.toFixed(2)}, {place.longitude.toFixed(2)}
         </span>
         {place.averageRating !== null ? (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-primary)]">
-            <Star className="h-3.5 w-3.5 fill-[var(--accent-highlight)] text-[var(--accent-highlight)]" />
+          <span className="font-mono-meta inline-flex items-center gap-0.5 text-xs font-bold text-[var(--ink-espresso)]">
+            <Star className="h-3 w-3 fill-[var(--accent-crema)] text-[var(--accent-crema)]" />
             {place.averageRating.toFixed(1)}
           </span>
         ) : (
-          <span className="text-[11px] font-medium text-[var(--accent-wishlist)]">
+          <span className="text-[10px] font-semibold text-[var(--brand-forest)]">
             Belum dicap
           </span>
         )}
       </div>
-    </button>
+    </motion.button>
   );
 }

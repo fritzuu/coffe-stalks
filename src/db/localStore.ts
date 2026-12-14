@@ -19,8 +19,8 @@ import {
   sanitizeUpdateVisit,
 } from "./validation";
 
-const LEGACY_STORAGE_KEY = "coffestalks_places_v1";
-const STORAGE_KEY = "coffestalks_places_v2";
+const LEGACY_KEYS = ["coffestalks_places_v2", "coffestalks_places_v1"];
+const STORAGE_KEY = "coffestalks_places_v3";
 
 export interface CoffeStalksStore {
   listPlacesWithVisits(): Promise<PlaceWithVisits[]>;
@@ -40,10 +40,20 @@ function generateLocalId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function normalizeVisit(v: Visit): Visit {
+  return {
+    ...v,
+    brewMethod: v.brewMethod ?? null,
+    flavorNotes: Array.isArray(v.flavorNotes) ? v.flavorNotes : [],
+    priceIdr: typeof v.priceIdr === "number" ? v.priceIdr : null,
+    tags: Array.isArray(v.tags) ? v.tags : [],
+  };
+}
+
 function recomputePlaceAggregates(place: PlaceWithVisits): PlaceWithVisits {
-  const visits = [...place.visits].sort((a, b) =>
-    b.visitedAt.localeCompare(a.visitedAt)
-  );
+  const visits = [...place.visits]
+    .map(normalizeVisit)
+    .sort((a, b) => b.visitedAt.localeCompare(a.visitedAt));
   const avg = (nums: Array<number | null>): number | null => {
     const valid = nums.filter((n): n is number => n !== null);
     if (valid.length === 0) return null;
@@ -77,17 +87,18 @@ class BrowserLocalStore implements CoffeStalksStore {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        // Migrate any user-created entries from v1 while refreshing demo places with updated photos
         let userPlaces: PlaceWithVisits[] = [];
-        const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (legacyRaw) {
+        for (const legacyKey of LEGACY_KEYS) {
+          const legacyRaw = window.localStorage.getItem(legacyKey);
+          if (!legacyRaw) continue;
           try {
             const legacyParsed = JSON.parse(legacyRaw) as PlaceWithVisits[];
             if (Array.isArray(legacyParsed)) {
               userPlaces = legacyParsed.filter((p) => !p.id.startsWith("plc_demo_"));
+              break;
             }
           } catch {
-            userPlaces = [];
+            // ignore corrupted legacy data
           }
         }
         const merged = [...userPlaces, ...SNAPSHOT_PLACES].map(recomputePlaceAggregates);
@@ -198,6 +209,9 @@ class BrowserLocalStore implements CoffeStalksStore {
       placeId: clean.placeId,
       visitedAt: clean.visitedAt,
       menuOrdered: clean.menuOrdered,
+      brewMethod: clean.brewMethod,
+      flavorNotes: clean.flavorNotes,
+      priceIdr: clean.priceIdr,
       rating: clean.rating,
       coffeeRating: clean.coffeeRating,
       placeRating: clean.placeRating,
@@ -236,6 +250,15 @@ class BrowserLocalStore implements CoffeStalksStore {
           input.menuOrdered !== undefined
             ? (clean.menuOrdered ?? null)
             : existing.menuOrdered,
+        brewMethod:
+          input.brewMethod !== undefined
+            ? (clean.brewMethod ?? null)
+            : existing.brewMethod,
+        flavorNotes: clean.flavorNotes ?? existing.flavorNotes,
+        priceIdr:
+          input.priceIdr !== undefined
+            ? (clean.priceIdr ?? null)
+            : existing.priceIdr,
         coffeeRating:
           input.coffeeRating !== undefined
             ? (clean.coffeeRating ?? null)

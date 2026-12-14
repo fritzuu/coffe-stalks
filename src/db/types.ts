@@ -11,7 +11,29 @@ export const QUICK_TAGS = [
   "Outdoor",
 ] as const;
 
+export const BREW_METHODS = [
+  "V60 / Pour Over",
+  "Espresso",
+  "Iced Latte",
+  "Cold Brew",
+  "Manual Brew",
+  "Signature Mocktail",
+] as const;
+
+export const FLAVOR_NOTES = [
+  "Fruity",
+  "Floral",
+  "Nutty",
+  "Chocolatey",
+  "Creamy",
+  "Caramel",
+  "Bright",
+  "Bold",
+] as const;
+
 export type QuickTag = (typeof QUICK_TAGS)[number];
+export type BrewMethod = (typeof BREW_METHODS)[number];
+export type FlavorNote = (typeof FLAVOR_NOTES)[number];
 
 export interface Place {
   id: string;
@@ -30,6 +52,9 @@ export interface Visit {
   placeId: string;
   visitedAt: string;
   menuOrdered: string | null;
+  brewMethod: string | null;
+  flavorNotes: string[];
+  priceIdr: number | null;
   rating: number | null;
   coffeeRating: number | null;
   placeRating: number | null;
@@ -81,6 +106,9 @@ export interface CreateVisitInput {
   placeId: string;
   visitedAt?: string;
   menuOrdered?: string | null;
+  brewMethod?: string | null;
+  flavorNotes?: string[];
+  priceIdr?: number | null;
   rating?: number | null;
   coffeeRating?: number | null;
   placeRating?: number | null;
@@ -93,6 +121,9 @@ export interface CreateVisitInput {
 export interface UpdateVisitInput {
   visitedAt?: string;
   menuOrdered?: string | null;
+  brewMethod?: string | null;
+  flavorNotes?: string[];
+  priceIdr?: number | null;
   rating?: number | null;
   coffeeRating?: number | null;
   placeRating?: number | null;
