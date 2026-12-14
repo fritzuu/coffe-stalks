@@ -1,23 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f6f1e7;
-  --bg-surface: #ede4d3;
-  --bg-elevated: #faf6ee;
-  --ink-primary: #241a15;
-  --ink-secondary: #6b584c;
-  --accent-visited: #b84a39;
-  --accent-wishlist: #4f6d4f;
-  --accent-highlight: #c88a3b;
-  --border-hairline: #d8ccb8;
+  /* CoffeStalks Design System Tokens */
+  --canvas-cream: #faf7f0;
+  --surface-parchment: #f1e9dc;
+  --surface-elevated: #ffffff;
+  --ink-espresso: #231a15;
+  --ink-walnut: #6e5d52;
+  --brand-forest: #1e3f32;
+  --accent-terracotta: #b84a39;
+  --accent-crema: #c98a3a;
+  --border-linen: #ded2c0;
   --state-danger: #a63429;
+
+  /* Backward-compatible semantic aliases */
+  --bg-canvas: var(--canvas-cream);
+  --bg-surface: var(--surface-parchment);
+  --bg-elevated: var(--surface-elevated);
+  --ink-primary: var(--ink-espresso);
+  --ink-secondary: var(--ink-walnut);
+  --accent-visited: var(--accent-terracotta);
+  --accent-wishlist: var(--brand-forest);
+  --accent-highlight: var(--accent-crema);
+  --border-hairline: var(--border-linen);
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--bg-canvas);
-    color: var(--ink-primary);
+    background-color: var(--canvas-cream);
+    color: var(--ink-espresso);
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
       Roboto, sans-serif;
     overflow-x: hidden;
@@ -28,15 +40,21 @@
   font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
 
+.font-editorial-italic {
+  font-family: "Instrument Serif", "Fraunces", Georgia, serif;
+  font-style: italic;
+}
+
 .font-mono-meta {
-  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular,
+  font-family: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular,
     Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .paper-canvas {
-  background-color: var(--bg-canvas);
+  background-color: var(--canvas-cream);
   background-image: radial-gradient(
-    rgba(107, 88, 76, 0.08) 0.75px,
+    rgba(110, 93, 82, 0.08) 0.75px,
     transparent 0.75px
   );
   background-size: 16px 16px;
@@ -45,20 +63,35 @@
 @keyframes stamp-thud {
   0% {
     opacity: 0;
-    transform: scale(1.16) rotate(-4deg);
+    transform: scale(1.22) rotate(-6deg);
   }
   70% {
     opacity: 1;
-    transform: scale(0.98) rotate(0deg);
+    transform: scale(0.97) rotate(0deg);
   }
   100% {
     opacity: 1;
-    transform: scale(1) rotate(0deg);
+    transform: scale(1) rotate(-2deg);
+  }
+}
+
+@keyframes soft-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
 .animate-stamp-thud {
-  animation: stamp-thud 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stamp-thud 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-soft-reveal {
+  animation: soft-reveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

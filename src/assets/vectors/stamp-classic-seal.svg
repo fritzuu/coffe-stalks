@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" fill="none">
+  <circle cx="44" cy="44" r="40" stroke="#B84A39" stroke-width="2.4" stroke-dasharray="5 3"/>
+  <circle cx="44" cy="44" r="33" stroke="#B84A39" stroke-width="1.4"/>
+  <path d="M24 34H64M24 54H64" stroke="#B84A39" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="44" cy="23" r="2.2" fill="#B84A39"/>
+  <circle cx="44" cy="65" r="2.2" fill="#B84A39"/>
+  <text x="44" y="47" text-anchor="middle" fill="#B84A39" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="700" letter-spacing="1.4">
+    VISITED
+  </text>
+</svg>
