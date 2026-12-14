@@ -31,6 +31,8 @@ export interface Visit {
   visitedAt: string;
   menuOrdered: string | null;
   rating: number | null;
+  coffeeRating: number | null;
+  placeRating: number | null;
   notes: string | null;
   tags: string[];
   coffeePhotoPath: string | null;
@@ -43,6 +45,8 @@ export interface PlaceWithVisits extends Place {
   visitCount: number;
   latestVisit: Visit | null;
   averageRating: number | null;
+  averageCoffeeRating: number | null;
+  averagePlaceRating: number | null;
 }
 
 export interface PassportStats {
@@ -78,6 +82,8 @@ export interface CreateVisitInput {
   visitedAt?: string;
   menuOrdered?: string | null;
   rating?: number | null;
+  coffeeRating?: number | null;
+  placeRating?: number | null;
   notes?: string | null;
   tags?: string[];
   coffeePhotoPath?: string | null;
@@ -88,6 +94,8 @@ export interface UpdateVisitInput {
   visitedAt?: string;
   menuOrdered?: string | null;
   rating?: number | null;
+  coffeeRating?: number | null;
+  placeRating?: number | null;
   notes?: string | null;
   tags?: string[];
   coffeePhotoPath?: string | null;

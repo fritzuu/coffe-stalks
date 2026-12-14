@@ -33,7 +33,7 @@ function createNodeSqliteExecutor(): SqlExecutor {
   };
 }
 
-describe("KopiRepository (SQLite CRUD & Validation)", () => {
+describe("KopiRepository (SQLite CRUD, Dual Rating & Validation)", () => {
   let repo: KopiRepository;
 
   beforeEach(() => {
@@ -68,7 +68,7 @@ describe("KopiRepository (SQLite CRUD & Validation)", () => {
     expect(await repo.listPlaces("wishlist")).toHaveLength(0);
   });
 
-  it("rejects invalid coordinates, empty name, and invalid rating", async () => {
+  it("rejects invalid coordinates, empty name, and invalid dual ratings", async () => {
     await expect(
       repo.createPlace({
         name: "   ",
@@ -100,12 +100,19 @@ describe("KopiRepository (SQLite CRUD & Validation)", () => {
     await expect(
       repo.createVisit({
         placeId: place.id,
-        rating: 6,
+        coffeeRating: 6,
+      })
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      repo.createVisit({
+        placeId: place.id,
+        placeRating: 0,
       })
     ).rejects.toThrow(ValidationError);
   });
 
-  it("creates visits, promotes wishlist to visited, computes stats, and cascades delete with photo paths", async () => {
+  it("supports dual ratings (coffeeRating & placeRating), promotes wishlist, computes stats, and cascades delete", async () => {
     const place = await repo.createPlace({
       name: "Kopi Tuku",
       area: "Kemang, Jakarta Selatan",
@@ -118,7 +125,8 @@ describe("KopiRepository (SQLite CRUD & Validation)", () => {
       placeId: place.id,
       visitedAt: "2026-12-10T09:00:00.000Z",
       menuOrdered: "Es Kopi Susu Tetangga",
-      rating: 5,
+      coffeeRating: 5,
+      placeRating: 4,
       notes: "Creamy dan manisnya pas.",
       tags: ["Cozy", "Cozy", "Slow Bar"],
       coffeePhotoPath: "photos/tuku_coffee_1.jpg",
@@ -126,6 +134,9 @@ describe("KopiRepository (SQLite CRUD & Validation)", () => {
     });
 
     expect(visit1.tags).toEqual(["Cozy", "Slow Bar"]);
+    expect(visit1.coffeeRating).toBe(5);
+    expect(visit1.placeRating).toBe(4);
+    expect(visit1.rating).toBe(5);
 
     const promoted = await repo.getPlaceById(place.id);
     expect(promoted?.status).toBe("visited");
@@ -134,13 +145,16 @@ describe("KopiRepository (SQLite CRUD & Validation)", () => {
       placeId: place.id,
       visitedAt: "2026-12-12T15:30:00.000Z",
       menuOrdered: "V60 Gayo",
-      rating: 4,
+      coffeeRating: 4,
+      placeRating: 5,
       coffeePhotoPath: "photos/tuku_coffee_2.jpg",
     });
 
     const enriched = await repo.listPlacesWithVisits();
     expect(enriched).toHaveLength(1);
     expect(enriched[0]?.visitCount).toBe(2);
+    expect(enriched[0]?.averageCoffeeRating).toBe(4.5);
+    expect(enriched[0]?.averagePlaceRating).toBe(4.5);
     expect(enriched[0]?.averageRating).toBe(4.5);
     expect(enriched[0]?.latestVisit?.menuOrdered).toBe("V60 Gayo");
 

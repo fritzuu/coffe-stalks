@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS visits (
   visited_at TEXT NOT NULL,
   menu_ordered TEXT,
   rating INTEGER CHECK (rating BETWEEN 1 AND 5),
+  coffee_rating INTEGER CHECK (coffee_rating BETWEEN 1 AND 5),
+  place_rating INTEGER CHECK (place_rating BETWEEN 1 AND 5),
   notes TEXT,
   tags_json TEXT NOT NULL DEFAULT '[]',
   coffee_photo_path TEXT,

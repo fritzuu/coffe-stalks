@@ -4,6 +4,7 @@ import {
   Compass,
   MapPin,
   Plus,
+  Share2,
   Star,
   WifiOff,
   X,
@@ -11,6 +12,7 @@ import {
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ResolvedImage } from "../../components/ResolvedImage";
 import type { PlaceWithVisits } from "../../db/types";
 import { OPENFREEMAP_STYLE_URL } from "../../lib/geocoding";
 import {
@@ -25,6 +27,7 @@ import {
 interface MapBookmarkViewProps {
   places: PlaceWithVisits[];
   onSelectPlace: (place: PlaceWithVisits) => void;
+  onOpenShareCard: (place: PlaceWithVisits) => void;
   onOpenCapture: () => void;
 }
 
@@ -61,6 +64,7 @@ function createPinElement(place: PlaceWithVisits, isSelected: boolean): HTMLButt
 export function MapBookmarkView({
   places,
   onSelectPlace,
+  onOpenShareCard,
   onOpenCapture,
 }: MapBookmarkViewProps) {
   const [filter, setFilter] = useState<MapFilter>("all");
@@ -402,21 +406,20 @@ export function MapBookmarkView({
         >
           <div className="flex items-start gap-3">
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              {activePlace.latestVisit?.coffeePhotoPath ? (
-                <img
-                  src={activePlace.latestVisit.coffeePhotoPath}
-                  alt={`Foto kopi ${activePlace.name}`}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-[var(--ink-secondary)]">
-                  {activePlace.status === "wishlist" ? (
-                    <Bookmark className="h-5 w-5 text-[var(--accent-wishlist)]" />
-                  ) : (
-                    <Coffee className="h-5 w-5 text-[var(--accent-visited)]" />
-                  )}
-                </div>
-              )}
+              <ResolvedImage
+                path={activePlace.latestVisit?.coffeePhotoPath}
+                alt={`Foto kopi ${activePlace.name}`}
+                className="h-full w-full object-cover"
+                fallback={
+                  <div className="flex h-full w-full items-center justify-center text-[var(--ink-secondary)]">
+                    {activePlace.status === "wishlist" ? (
+                      <Bookmark className="h-5 w-5 text-[var(--accent-wishlist)]" />
+                    ) : (
+                      <Coffee className="h-5 w-5 text-[var(--accent-visited)]" />
+                    )}
+                  </div>
+                }
+              />
             </div>
 
             <div className="min-w-0 flex-1">
@@ -461,13 +464,23 @@ export function MapBookmarkView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSelectPlace(activePlace)}
-            className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--ink-primary)] px-4 text-xs font-semibold text-[var(--bg-canvas)] active:scale-[0.99]"
-          >
-            Buka Detail Memori
-          </button>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onSelectPlace(activePlace)}
+              className="flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--ink-primary)] px-3 text-xs font-semibold text-[var(--bg-canvas)] active:scale-[0.99]"
+            >
+              Buka Memori
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenShareCard(activePlace)}
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-forest)] px-3 text-xs font-semibold text-[var(--canvas-cream)] active:scale-[0.99]"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Kartu Share</span>
+            </button>
+          </div>
         </div>
       )}
     </section>

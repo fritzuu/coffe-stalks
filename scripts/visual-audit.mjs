@@ -33,8 +33,24 @@ async function inspectPage(page, label) {
     const elements = Array.from(
       document.querySelectorAll("h1, h2, h3, button, nav a, nav button")
     );
+    const isInsideHorizontalScroller = (node) => {
+      let cur = node.parentElement;
+      while (cur && cur !== document.body) {
+        const style = window.getComputedStyle(cur);
+        if (style.overflowX === "auto" || style.overflowX === "scroll") {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+
     for (const el of elements) {
-      if (el.closest(".maplibregl-marker") || el.classList.contains("kopi-map-pin")) {
+      if (
+        el.closest(".maplibregl-marker") ||
+        el.classList.contains("kopi-map-pin") ||
+        isInsideHorizontalScroller(el)
+      ) {
         continue;
       }
       const rect = el.getBoundingClientRect();
@@ -107,7 +123,20 @@ async function run() {
         const detailAudit = await inspectPage(page, `${vp.name}:detail`);
         reports.push(detailAudit);
 
-        const backBtn = page.getByRole("button", { name: "Paspor" });
+        const shareBtn = page.getByRole("button", { name: "Kartu Share" });
+        if ((await shareBtn.count()) > 0) {
+          await shareBtn.click();
+          await page.waitForTimeout(200);
+          const shareAudit = await inspectPage(page, `${vp.name}:share-card`);
+          reports.push(shareAudit);
+          const closeShareBtn = page.getByRole("button", { name: "Tutup Collector Card" });
+          if ((await closeShareBtn.count()) > 0) {
+            await closeShareBtn.click();
+            await page.waitForTimeout(100);
+          }
+        }
+
+        const backBtn = page.getByRole("button", { name: "Paspor", exact: true });
         if ((await backBtn.count()) > 0) {
           await backBtn.click();
           await page.waitForTimeout(100);

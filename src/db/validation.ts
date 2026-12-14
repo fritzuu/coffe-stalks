@@ -82,17 +82,32 @@ export function validateStampStyle(style: string): StampStyle {
   return style as StampStyle;
 }
 
-export function validateRating(rating: number | null | undefined): number | null {
+export function validateRating(
+  rating: number | null | undefined,
+  field = "rating"
+): number | null {
   if (rating === null || rating === undefined) {
     return null;
   }
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     throw new ValidationError(
-      "rating",
-      "Rating harus bilangan bulat antara 1 sampai 5."
+      field,
+      `${field} harus bilangan bulat antara 1 sampai 5.`
     );
   }
   return rating;
+}
+
+export function deriveOverallRating(
+  rating: number | null,
+  coffeeRating: number | null,
+  placeRating: number | null
+): number | null {
+  if (rating !== null) return rating;
+  if (coffeeRating !== null && placeRating !== null) {
+    return Math.round((coffeeRating + placeRating) / 2);
+  }
+  return coffeeRating ?? placeRating ?? null;
 }
 
 export function validateTags(tags: string[] | undefined): string[] {
@@ -184,6 +199,8 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
   visitedAt: string;
   menuOrdered: string | null;
   rating: number | null;
+  coffeeRating: number | null;
+  placeRating: number | null;
   notes: string | null;
   tags: string[];
   coffeePhotoPath: string | null;
@@ -194,7 +211,10 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
     ? validateIsoDate(input.visitedAt, "visitedAt")
     : new Date().toISOString();
   const menuOrdered = validateOptionalText(input.menuOrdered, "menuOrdered", 120);
-  const rating = validateRating(input.rating);
+  const coffeeRating = validateRating(input.coffeeRating, "coffeeRating");
+  const placeRating = validateRating(input.placeRating, "placeRating");
+  const explicitRating = validateRating(input.rating, "rating");
+  const rating = deriveOverallRating(explicitRating, coffeeRating, placeRating);
   const notes = validateOptionalText(input.notes, "notes", 1000);
   const tags = validateTags(input.tags);
   const coffeePhotoPath = validateOptionalText(
@@ -213,6 +233,8 @@ export function sanitizeCreateVisit(input: CreateVisitInput): {
     visitedAt,
     menuOrdered,
     rating,
+    coffeeRating,
+    placeRating,
     notes,
     tags,
     coffeePhotoPath,
@@ -229,7 +251,13 @@ export function sanitizeUpdateVisit(input: UpdateVisitInput): UpdateVisitInput {
     out.menuOrdered = validateOptionalText(input.menuOrdered, "menuOrdered", 120);
   }
   if (input.rating !== undefined) {
-    out.rating = validateRating(input.rating);
+    out.rating = validateRating(input.rating, "rating");
+  }
+  if (input.coffeeRating !== undefined) {
+    out.coffeeRating = validateRating(input.coffeeRating, "coffeeRating");
+  }
+  if (input.placeRating !== undefined) {
+    out.placeRating = validateRating(input.placeRating, "placeRating");
   }
   if (input.notes !== undefined) {
     out.notes = validateOptionalText(input.notes, "notes", 1000);

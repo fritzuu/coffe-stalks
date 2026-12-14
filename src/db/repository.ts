@@ -12,6 +12,7 @@ import type {
   Visit,
 } from "./types";
 import {
+  deriveOverallRating,
   sanitizeCreatePlace,
   sanitizeCreateVisit,
   sanitizeUpdatePlace,
@@ -36,6 +37,8 @@ interface VisitRow {
   visited_at: string;
   menu_ordered: string | null;
   rating: number | null;
+  coffee_rating: number | null;
+  place_rating: number | null;
   notes: string | null;
   tags_json: string;
   coffee_photo_path: string | null;
@@ -77,18 +80,31 @@ function parseTagsJson(raw: string): string[] {
 }
 
 function mapVisitRow(row: VisitRow): Visit {
+  const coffeeRating = row.coffee_rating ?? row.rating;
+  const placeRating = row.place_rating ?? row.rating;
+  const rating = deriveOverallRating(row.rating, coffeeRating, placeRating);
+
   return {
     id: row.id,
     placeId: row.place_id,
     visitedAt: row.visited_at,
     menuOrdered: row.menu_ordered,
-    rating: row.rating,
+    rating,
+    coffeeRating,
+    placeRating,
     notes: row.notes,
     tags: parseTagsJson(row.tags_json),
     coffeePhotoPath: row.coffee_photo_path,
     interiorPhotoPath: row.interior_photo_path,
     createdAt: row.created_at,
   };
+}
+
+function averageOf(values: Array<number | null>): number | null {
+  const valid = values.filter((v): v is number => v !== null);
+  if (valid.length === 0) return null;
+  const avg = valid.reduce((sum, v) => sum + v, 0) / valid.length;
+  return Math.round(avg * 10) / 10;
 }
 
 export class KopiRepository {
@@ -203,14 +219,16 @@ export class KopiRepository {
     const now = new Date().toISOString();
 
     await this.sql.execute(
-      `INSERT INTO visits (id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO visits (id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
         id,
         clean.placeId,
         clean.visitedAt,
         clean.menuOrdered,
         clean.rating,
+        clean.coffeeRating,
+        clean.placeRating,
         clean.notes,
         JSON.stringify(clean.tags),
         clean.coffeePhotoPath,
@@ -237,7 +255,7 @@ export class KopiRepository {
 
   async getVisitById(id: string): Promise<Visit | null> {
     const rows = await this.sql.select<VisitRow>(
-      `SELECT id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
+      `SELECT id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
        FROM visits WHERE id = $1`,
       [id]
     );
@@ -247,7 +265,7 @@ export class KopiRepository {
 
   async listVisitsByPlace(placeId: string): Promise<Visit[]> {
     const rows = await this.sql.select<VisitRow>(
-      `SELECT id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
+      `SELECT id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
        FROM visits WHERE place_id = $1 ORDER BY visited_at DESC`,
       [placeId]
     );
@@ -262,8 +280,18 @@ export class KopiRepository {
     const nextVisitedAt = clean.visitedAt ?? existing.visitedAt;
     const nextMenu =
       input.menuOrdered !== undefined ? (clean.menuOrdered ?? null) : existing.menuOrdered;
+    const nextCoffeeRating =
+      input.coffeeRating !== undefined
+        ? (clean.coffeeRating ?? null)
+        : existing.coffeeRating;
+    const nextPlaceRating =
+      input.placeRating !== undefined
+        ? (clean.placeRating ?? null)
+        : existing.placeRating;
     const nextRating =
-      input.rating !== undefined ? (clean.rating ?? null) : existing.rating;
+      input.rating !== undefined
+        ? (clean.rating ?? null)
+        : deriveOverallRating(null, nextCoffeeRating, nextPlaceRating) ?? existing.rating;
     const nextNotes =
       input.notes !== undefined ? (clean.notes ?? null) : existing.notes;
     const nextTags = clean.tags ?? existing.tags;
@@ -278,12 +306,14 @@ export class KopiRepository {
 
     await this.sql.execute(
       `UPDATE visits
-       SET visited_at = $1, menu_ordered = $2, rating = $3, notes = $4, tags_json = $5, coffee_photo_path = $6, interior_photo_path = $7
-       WHERE id = $8`,
+       SET visited_at = $1, menu_ordered = $2, rating = $3, coffee_rating = $4, place_rating = $5, notes = $6, tags_json = $7, coffee_photo_path = $8, interior_photo_path = $9
+       WHERE id = $10`,
       [
         nextVisitedAt,
         nextMenu,
         nextRating,
+        nextCoffeeRating,
+        nextPlaceRating,
         nextNotes,
         JSON.stringify(nextTags),
         nextCoffeePhoto,
@@ -313,7 +343,7 @@ export class KopiRepository {
   async listPlacesWithVisits(status?: PlaceStatus): Promise<PlaceWithVisits[]> {
     const places = await this.listPlaces(status);
     const visitsRows = await this.sql.select<VisitRow>(
-      `SELECT id, place_id, visited_at, menu_ordered, rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
+      `SELECT id, place_id, visited_at, menu_ordered, rating, coffee_rating, place_rating, notes, tags_json, coffee_photo_path, interior_photo_path, created_at
        FROM visits ORDER BY visited_at DESC`
     );
 
@@ -327,13 +357,17 @@ export class KopiRepository {
 
     return places.map((place) => {
       const visits = visitsByPlace.get(place.id) ?? [];
-      const rated = visits
-        .map((v) => v.rating)
-        .filter((r): r is number => r !== null);
-      const averageRating =
-        rated.length > 0
-          ? Math.round((rated.reduce((sum, r) => sum + r, 0) / rated.length) * 10) / 10
-          : null;
+      const averageCoffeeRating = averageOf(visits.map((v) => v.coffeeRating));
+      const averagePlaceRating = averageOf(visits.map((v) => v.placeRating));
+
+      // Compute overall average from dual ratings when available, else fallback to rating
+      const perVisitOverall = visits.map((v) => {
+        if (v.coffeeRating !== null && v.placeRating !== null) {
+          return (v.coffeeRating + v.placeRating) / 2;
+        }
+        return v.rating;
+      });
+      const averageRating = averageOf(perVisitOverall);
 
       return {
         ...place,
@@ -341,6 +375,8 @@ export class KopiRepository {
         visitCount: visits.length,
         latestVisit: visits[0] ?? null,
         averageRating,
+        averageCoffeeRating,
+        averagePlaceRating,
       };
     });
   }

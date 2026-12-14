@@ -1,4 +1,5 @@
 import { Bookmark, Star } from "lucide-react";
+import { ResolvedImage } from "../../components/ResolvedImage";
 import type { PlaceWithVisits } from "../../db/types";
 
 interface StampCardProps {
@@ -187,6 +188,18 @@ export function StampCard({ place, index, onSelect }: StampCardProps) {
           </span>
         )}
       </div>
+
+      {/* Optional mini photo memory strip for visited places */}
+      {!isWishlist && place.latestVisit?.coffeePhotoPath && (
+        <div className="mt-2.5 aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+          <ResolvedImage
+            path={place.latestVisit.coffeePhotoPath}
+            alt={`Foto kopi ${place.name}`}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            fallback={<div className="h-full w-full bg-[var(--bg-surface)]" />}
+          />
+        </div>
+      )}
 
       {/* Place identity */}
       <div className="mt-3">

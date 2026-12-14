@@ -1,4 +1,4 @@
-import { BaseDirectory, mkdir, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { BaseDirectory, mkdir, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
 import { isTauriRuntime } from "../db/tauriExecutor";
 
 export type PhotoKind = "coffee" | "interior";
@@ -13,6 +13,8 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/png",
   "image/webp",
 ]);
+
+const photoDataUrlCache = new Map<string, string>();
 
 export class PhotoError extends Error {
   readonly code: "INVALID_TYPE" | "TOO_LARGE" | "EMPTY" | "DECODE_FAILED" | "STORAGE_FAILED";
@@ -179,12 +181,15 @@ export async function compressImageFile(file: File): Promise<CompressedPhoto> {
     },
   };
 
-  return compressWithEncoder(img.naturalWidth || img.width, img.naturalHeight || img.height, encoder, {
-    preferredMime: "image/jpeg",
-  });
+  return compressWithEncoder(
+    img.naturalWidth || img.width,
+    img.naturalHeight || img.height,
+    encoder,
+    { preferredMime: "image/jpeg" }
+  );
 }
 
-function bytesToDataUrl(bytes: Uint8Array, mimeType: string): string {
+export function bytesToDataUrl(bytes: Uint8Array, mimeType: string): string {
   let binary = "";
   const chunkSize = 0x8000;
   for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -200,9 +205,10 @@ export async function saveCompressedPhoto(
   compressed: CompressedPhoto
 ): Promise<string> {
   const relativePath = buildPhotoFileName(placeId, kind, compressed.mimeType);
+  const dataUrl = bytesToDataUrl(compressed.bytes, compressed.mimeType);
 
   if (!isTauriRuntime()) {
-    return bytesToDataUrl(compressed.bytes, compressed.mimeType);
+    return dataUrl;
   }
 
   try {
@@ -210,6 +216,7 @@ export async function saveCompressedPhoto(
     await writeFile(relativePath, compressed.bytes, {
       baseDir: BaseDirectory.AppLocalData,
     });
+    photoDataUrlCache.set(relativePath, dataUrl);
     return relativePath;
   } catch (error) {
     throw new PhotoError(
@@ -219,10 +226,39 @@ export async function saveCompressedPhoto(
   }
 }
 
-export async function deleteStoredPhotos(paths: string[]): Promise<void> {
-  if (!isTauriRuntime()) return;
+export async function resolvePhotoSrc(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  if (
+    path.startsWith("data:") ||
+    path.startsWith("http") ||
+    path.startsWith("blob:") ||
+    path.startsWith("/")
+  ) {
+    return path;
+  }
 
+  const cached = photoDataUrlCache.get(path);
+  if (cached) return cached;
+
+  if (!isTauriRuntime()) {
+    return null;
+  }
+
+  try {
+    const bytes = await readFile(path, { baseDir: BaseDirectory.AppLocalData });
+    const mime = path.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    const dataUrl = bytesToDataUrl(bytes, mime);
+    photoDataUrlCache.set(path, dataUrl);
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteStoredPhotos(paths: string[]): Promise<void> {
   for (const path of paths) {
+    photoDataUrlCache.delete(path);
+    if (!isTauriRuntime()) continue;
     if (!path || path.startsWith("data:") || path.startsWith("http")) continue;
     try {
       await remove(path, { baseDir: BaseDirectory.AppLocalData });
