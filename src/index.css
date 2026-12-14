@@ -3,6 +3,7 @@
 :root {
   --bg-canvas: #f6f1e7;
   --bg-surface: #ede4d3;
+  --bg-elevated: #faf6ee;
   --ink-primary: #241a15;
   --ink-secondary: #6b584c;
   --accent-visited: #b84a39;
@@ -10,6 +11,54 @@
   --accent-highlight: #c88a3b;
   --border-hairline: #d8ccb8;
   --state-danger: #a63429;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+
+.font-mono-meta {
+  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular,
+    Menlo, monospace;
+}
+
+.paper-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    rgba(107, 88, 76, 0.08) 0.75px,
+    transparent 0.75px
+  );
+  background-size: 16px 16px;
+}
+
+@keyframes stamp-thud {
+  0% {
+    opacity: 0;
+    transform: scale(1.16) rotate(-4deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.98) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-stamp-thud {
+  animation: stamp-thud 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
