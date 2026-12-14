@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BottomNav, type AppTab } from "./components/BottomNav";
 import { getCoffeStalksStore } from "./db/localStore";
 import type { PlaceWithVisits, UpdatePlaceInput } from "./db/types";
+import { BookAlbumView } from "./features/album/BookAlbumView";
 import { CaptureView, type CaptureSubmitPayload } from "./features/capture/CaptureView";
-import { GalleryView } from "./features/gallery/GalleryView";
 import { InsightsView } from "./features/insights/InsightsView";
 import { MapBookmarkView } from "./features/map/MapBookmarkView";
 import { computeStats } from "./features/passport/mockData";
@@ -177,8 +177,8 @@ export default function App() {
                     setActiveTab("capture");
                   }}
                 />
-              ) : activeTab === "gallery" ? (
-                <GalleryView
+              ) : activeTab === "album" ? (
+                <BookAlbumView
                   places={places}
                   onSelectPlace={(place) => setSelectedPlaceId(place.id)}
                   onOpenShareCard={(place) => setSharePlace(place)}

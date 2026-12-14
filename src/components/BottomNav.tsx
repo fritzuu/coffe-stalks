@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
-import { BookOpen, Images, Map, Plus, Sparkles } from "lucide-react";
+import { BookMarked, BookOpen, Map, Plus, Sparkles } from "lucide-react";
 import { SPRING_SNAPPY } from "../lib/motion";
 
-export type AppTab = "passport" | "gallery" | "capture" | "map" | "insights";
+export type AppTab = "passport" | "album" | "capture" | "map" | "insights";
 
 interface BottomNavProps {
   activeTab: AppTab;
@@ -11,7 +11,7 @@ interface BottomNavProps {
 
 const LEFT_ITEMS: ReadonlyArray<{ id: AppTab; label: string; icon: typeof BookOpen }> = [
   { id: "passport", label: "Paspor", icon: BookOpen },
-  { id: "gallery", label: "Galeri", icon: Images },
+  { id: "album", label: "Album", icon: BookMarked },
 ];
 
 const RIGHT_ITEMS: ReadonlyArray<{ id: AppTab; label: string; icon: typeof Map }> = [

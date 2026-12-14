@@ -145,10 +145,17 @@ async function run() {
         }
       }
 
-      // Gallery tab
-      await page.getByRole("button", { name: "Galeri", exact: true }).click();
+      // Album tab (closed cover + flipped open page)
+      await page.getByRole("button", { name: "Album", exact: true }).click();
       await page.waitForTimeout(400);
-      reports.push(await inspectPage(page, `${vp.name}:gallery`));
+      reports.push(await inspectPage(page, `${vp.name}:album-cover`));
+
+      const openBookBtn = page.getByRole("button", { name: "Buka", exact: true });
+      if ((await openBookBtn.count()) > 0) {
+        await openBookBtn.click();
+        await page.waitForTimeout(750);
+        reports.push(await inspectPage(page, `${vp.name}:album-open`));
+      }
 
       // Map tab
       await page.getByRole("button", { name: "Peta", exact: true }).click();
