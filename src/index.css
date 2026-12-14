@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f6f1e7;
+  --bg-surface: #ede4d3;
+  --ink-primary: #241a15;
+  --ink-secondary: #6b584c;
+  --accent-visited: #b84a39;
+  --accent-wishlist: #4f6d4f;
+  --accent-highlight: #c88a3b;
+  --border-hairline: #d8ccb8;
+  --state-danger: #a63429;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
